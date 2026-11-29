@@ -239,8 +239,8 @@ function renderPlayer() {
   const t = turnPrompt();
   let h = '<div class="ptabs">';
   for (const p of G.players) {
-    const cur = PENDING && PENDING.pid === p.id;
-    h += '<button class="ptab' + (SEL === p.id ? ' sel' : '') + (cur ? ' cur' : '') + '" data-p="' + p.id + '"><div class="n">' + dot(p.id) + esc(p.name) + ' <span class="small">' + (G.turnOrder.indexOf(p.id) + 1) + '°' + (G.passed.includes(p.id) ? ' · passato' : '') + '</span></div><div class="s">' + p.coins + ' monete (+' + p.income + ') · Cultura ' + p.culture + ' · Stress ' + p.stress + ' · ' + liveScore(p) + ' PV</div></button>';
+    const nw = netWait(); const cur = (PENDING && PENDING.pid === p.id) || (nw && nw.pid === p.id);
+    h += '<button class="ptab' + (SEL === p.id ? ' sel' : '') + (cur ? ' cur' : '') + '" data-p="' + p.id + '"><div class="n">' + dot(p.id) + esc(p.name) + ' <span class="small">' + (G.turnOrder.indexOf(p.id) + 1) + '°' + (G.passed.includes(p.id) ? ' · passato' : '') + (netOn() ? NET.seatTag(p.id) : '') + '</span></div><div class="s">' + p.coins + ' monete (+' + p.income + ') · Cultura ' + p.culture + ' · Stress ' + p.stress + ' · ' + liveScore(p) + ' PV</div></button>';
   }
   h += '</div>';
   const p = P(SEL); const mine = isMyTurnView();
@@ -336,8 +336,10 @@ function houseHTML(p, cell, cands) {
 // ---------- dock: mano e turno ----------
 function renderDock() {
   const p = P(SEL); const t = turnPrompt();
+  const hidden = netOn() && SEL !== NET.mySeat;
   let h = '<div class="hand"><div class="sect" style="margin:0">Mano di ' + esc(p.name) + ' · ' + p.hand.length + '/' + handLimit(p) + '</div><div class="cards">';
-  for (const c of p.hand) {
+  if (hidden) h += '<span class="small">' + p.hand.length + ' carte coperte: in una partita online vedi solo la tua mano.</span>';
+  else for (const c of p.hand) {
     let cls = 'no', st = '';
     if (c.kind === 'dream') { cls = 'dream'; st = 'Sogno'; }
     else {
@@ -349,14 +351,14 @@ function renderDock() {
     }
     h += '<div class="hc2 ' + cls + '">' + cardImg(c.name) + '<span class="st">' + st + '</span></div>';
   }
-  if (!p.hand.length) h += '<span class="small">Nessuna carta</span>';
+  if (!p.hand.length && !hidden) h += '<span class="small">Nessuna carta</span>';
   h += '</div></div>';
   // riquadro turno
   h += '<div class="turnbox">';
   if (G.phase === 'over') h += '<div class="tt">Partita terminata</div><div class="btns"><button class="go" id="bScores">Mostra punteggi</button></div>';
   else if (t) {
     const tp = P(t.pid);
-    const recent = G.players.some(p => p.ai) ? G.log.slice(-40).filter(e => !e.msg.startsWith(tp.name + ':')).slice(-4) : [];
+    const recent = (G.players.some(p => p.ai) || netOn()) ? G.log.slice(-40).filter(e => !e.msg.startsWith(tp.name + ':')).slice(-4) : [];
     if (recent.length) h += '<div class="recent"><b>Ultime mosse:</b> ' + recent.map(e => esc(e.msg)).join(' · ') + '</div>';
     h += '<div class="tt">' + dot(t.pid, 14) + esc(tp.name) + ', cosa vuoi fare?</div><div class="tx">' +
       (SEL !== t.pid ? 'Stai guardando la plancia di ' + esc(P(SEL).name) + '. <button class="btn" data-p="' + t.pid + '">Torna alla tua</button>' :
@@ -365,6 +367,7 @@ function renderDock() {
       '<div class="btns">' + [0, 1].map(w => { const av = tp.workersAvail[w] && SEL === t.pid; return '<button class="btn wq' + (SELW === w ? ' on' : '') + '" data-w="' + w + '"' + (av ? '' : ' disabled') + '>' + meeple(tp.color, 20) + ' Lavoratore ' + (w + 1) + '</button>'; }).join('') + '<button class="btn" data-hobbybtn="1"' + (turnOpt(v => v.t === 'hobby' && true) && !turnOpt(v => v.t === 'hobby').disabled ? '' : ' disabled') + '>' + ic('hobby') + ' Avanza Hobby (' + hobbyPrice(tp) + ')</button><button class="btn" data-pass="1">Passa</button></div>';
   } else if (PENDING && PENDING.prompt.context === 'milestone') h += '<div class="tt">' + dot(PENDING.pid, 14) + esc(P(PENDING.pid).name) + ': ' + esc(PENDING.prompt.title) + '</div><div class="tx">Clicca sul tabellone, nell\'area Milestone, lo spazio evidenziato della riga che vuoi. <button class="btn" id="bMsGo">Vai alle milestone</button></div>';
   else if (PENDING) h += '<div class="tt">' + dot(PENDING.pid, 14) + esc(P(PENDING.pid).name) + ' sta decidendo</div><div class="tx">Rispondi nel riquadro in alto.' + (promptMin ? ' <button class="btn" id="bShowPrompt">Mostra la richiesta</button>' : '') + '</div>';
+  else if (netWait() && !BOTTHINK) { const nw = netWait(); h += '<div class="tt">' + dot(nw.pid, 14) + esc(P(nw.pid).name) + (nw.bot ? ' (automa)' : '') + ' sta ' + (nw.turn ? 'scegliendo la mossa' : 'decidendo') + '…</div><div class="tx">' + (nw.turn ? '' : esc(nw.title) + '<br>') + (nw.offline ? '<b>Non è collegato: la partita riprende quando rientra nella stanza.</b><br>' : '') + G.log.slice(-3).map(e => esc(e.msg)).join('<br>') + '</div>'; }
   else if (BOTTHINK) h += '<div class="tt">' + dot(BOTTHINK.pid, 14) + esc(P(BOTTHINK.pid).name) + ' (automa) ' + esc(BOTTHINK.title) + '…</div><div class="tx">' + G.log.slice(-3).map(e => esc(e.msg)).join('<br>') + '</div>';
   else h += '<div class="tt">…</div>';
   h += '</div>';
@@ -382,8 +385,8 @@ function renderPrompt() {
   else if (prompt.type === 'choose') {
     const withCard = prompt.options.filter(o => o.card || o.kids || o.family);
     if (withCard.length) {
-      h += '<div class="cardopts">' + prompt.options.map((o, i) => {
-        const imgs = o.card ? cardImg(o.card.name) : o.family ? cardImg(o.family) : o.kids ? '<div style="display:flex;gap:4px">' + cardImg(o.kids.end) + cardImg(o.kids.inst) + '</div>' : '';
+      h += '<div class="cardopts' + (withCard.some(o => o.kids) ? ' pairs' : '') + '">' + prompt.options.map((o, i) => {
+        const imgs = o.card ? cardImg(o.card.name) : o.family ? cardImg(o.family) : o.kids ? '<div class="kidpair">' + cardImg(o.kids.end) + cardImg(o.kids.inst) + '</div>' : '';
         return imgs ? '<button class="cardopt" data-i="' + i + '"' + (o.disabled ? ' disabled' : '') + '>' + imgs + esc(o.label) + '</button>' : '';
       }).join('') + '</div>';
       const rest = prompt.options.map((o, i) => (o.card || o.kids || o.family) ? '' : '<button class="opt" data-i="' + i + '"' + (o.disabled ? ' disabled' : '') + '>' + esc(o.label) + '</button>').join('');
@@ -446,8 +449,13 @@ function render() {
   if (!G || Bot.busy) return;
   const sb = $('#bSpeed'); if (sb) sb.textContent = 'Velocità automi: ' + BOT_SPEEDS[botSpeed][0];
   document.body.classList.toggle('noworker', SELW == null);
+  const on = netOn(), guest = on && NET.role === 'guest';
+  for (const [id, show] of [['#bUndo', !on], ['#bFix', !on], ['#bSpeed', !guest], ['#bSave', !guest]]) { const b = $(id); if (b) b.hidden = !show; }
   renderHeader(); renderBoard(); renderPlayer(); renderDock(); renderPrompt(); renderLog();
+  if (on) NET.afterRender();
 }
+function netOn() { return typeof NET !== 'undefined' && NET.active(); }
+function netWait() { return netOn() ? NET.waitInfo() : null; }
 function renderLog() {
   if (!G || $('#logPanel').hidden) return;
   $('#log').innerHTML = G.log.slice(-250).reverse().map(e => '<div><span class="small">R' + e.r + '</span> ' + esc(e.msg) + '</div>').join('');
@@ -551,7 +559,7 @@ async function botAsk(pid, prompt) {
   BOTTHINK = null;
   return v;
 }
-IO.ask = (pid, prompt) => P(pid).ai ? botAsk(pid, prompt) : new Promise((resolve, reject) => {
+function showLocalPrompt(pid, prompt, resolve, reject) {
   BOTTHINK = null;
   PENDING = { pid, prompt, resolve, reject };
   multiSel = []; promptMin = false; setupSel = { fam: null, keep: [] };
@@ -561,8 +569,10 @@ IO.ask = (pid, prompt) => P(pid).ai ? botAsk(pid, prompt) : new Promise((resolve
   if (prompt.context === 'milestone') promptMin = true; // si sceglie cliccando sul tabellone
   render();
   if (prompt.context === 'milestone') { const mp = $('#msPanel'); if (mp) mp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-});
-IO.update = () => { try { localStorage.setItem(STORE, JSON.stringify({ hist: HISTORY.slice(-1)[0] || JSON.stringify(G) })); } catch (e) { } };
+}
+// online: le richieste dei posti remoti vanno all'ospite collegato (net.js)
+IO.ask = (pid, prompt) => P(pid).ai ? botAsk(pid, prompt) : (typeof NET !== 'undefined' && NET.isRemoteSeat(pid)) ? NET.remoteAsk(pid, prompt) : new Promise((resolve, reject) => showLocalPrompt(pid, prompt, resolve, reject));
+IO.update = () => { try { localStorage.setItem(STORE, JSON.stringify({ hist: HISTORY.slice(-1)[0] || JSON.stringify(G) })); } catch (e) { } if (typeof NET !== 'undefined') NET.dirty(); };
 IO.log = () => renderLog();
 
 // ---------- punteggio ----------
@@ -605,6 +615,10 @@ function showScores() {
     h += '<tr><td><i class="sw" style="background:' + c + '"></i>' + l + '</td>' + vals.map(v => '<td class="' + (v === mx && v > 0 && ord.length > 1 ? 'best' : '') + '">' + v + '</td>').join('') + '</tr>';
   }
   h += '<tr class="tot"><td>Totale</td>' + ord.map(pid => '<td>' + br[pid].total + '</td>').join('') + '</tr></table>';
+  // carte giocate per tipo
+  const CPR = [['Professioni · genitore 1', p => p.workers[0].length], ['Professioni · genitore 2', p => p.workers[1].length], ['Professioni', p => p.workers[0].length + p.workers[1].length], ['Stanze', p => p.rooms.length], ['Totale carte', p => p.workers[0].length + p.workers[1].length + p.rooms.length], ['Sogni realizzati', p => p.medalsPlaced.length]];
+  h += '<div class="sect">Carte giocate</div><table class="sctab"><tr><th></th>' + ord.map(pid => '<th>' + dot(pid) + ' ' + esc(P(pid).name) + '</th>').join('') + '</tr>' +
+    CPR.map(([l, f]) => '<tr' + (l === 'Totale carte' ? ' class="tot"' : '') + '><td>' + l + '</td>' + ord.map(pid => '<td>' + f(P(pid)) + '</td>').join('') + '</tr>').join('') + '</table>';
   // andamento
   const tr = (G.stats && G.stats.track) || [];
   if (tr.length) {
@@ -643,25 +657,46 @@ function openFix() {
 let running = false;
 async function start() {
   if (running) return; running = true;
-  try { await runGame(); } catch (e) { console.error(e); alert('Errore del motore: ' + e.message + '\nUsa "Annulla" oppure esporta la partita e segnalalo.'); }
+  try { await runGame(); } catch (e) { console.error(e); alert('Errore del motore: ' + e.message + (netOn() ? '\nEsporta la partita e segnalalo.' : '\nUsa "Annulla" oppure esporta la partita e segnalalo.')); }
   running = false; render();
   if (G.phase === 'over') { recordHighscore(); showScores(); }
 }
 function abortPending() { if (PENDING) { const pd = PENDING; PENDING = null; pd.reject({ abort: true }); } }
 function newGameDialog() {
-  const upd = () => {
-    const n = +$('#nP').value; let h = '';
-    for (let i = 0; i < n; i++) h += '<label>Giocatore ' + (i + 1) + ' <select class="pt" aria-label="Tipo giocatore ' + (i + 1) + '"><option value="h">Umano</option><option value="a"' + (i > 0 ? ' selected' : '') + '>Automa</option></select> <input class="pn" value="' + (i > 0 ? 'Automa ' + i : 'Giocatore 1') + '" size="16"> plancia <select class="pb">' + 'ABCD'.split('').map(b => '<option' + (b === 'ABCD'[i] ? ' selected' : '') + '>' + b + '</option>').join('') + '</select></label>';
-    $('#pNames').innerHTML = h + '<p class="small" style="margin:4px 0 0">I posti seguono il giro del tavolo: alla sinistra di ogni giocatore siede quello della riga sotto (l\'ultimo ha alla sinistra il primo).</p>';
-  };
-  $('#nP').onchange = upd; upd(); $('#mNew').classList.add('on');
+  const prev = [...document.querySelectorAll('#pNames .seat')].map(r => ({ n: r.querySelector('input.pn').value, t: r.querySelector('select.pt').value, b: r.querySelector('select.pb').value }));
+  const n = +$('#nP').value; let h = '';
+  for (let i = 0; i < n; i++) {
+    const pv = prev[i] || {}; const t = pv.t || (i > 0 ? 'a' : 'h'); const bd = pv.b || 'ABCD'[i];
+    const nm = pv.n || (i > 0 ? 'Automa ' + i : 'Giocatore 1');
+    h += '<div class="seat" data-i="' + i + '"><span class="seat-n" style="--pc:' + ((typeof PLAYER_COLORS !== 'undefined' && PLAYER_COLORS[i]) || '#888') + '">' + (i + 1) + '</span>' +
+      '<input class="pn" value="' + esc(nm) + '" aria-label="Nome giocatore ' + (i + 1) + '">' +
+      '<div class="seg2" data-f="pt">' + [['h', 'Umano'], ['a', 'Automa']].map(o => '<button type="button" data-v="' + o[0] + '"' + (o[0] === t ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>' +
+      '<div class="seg2 sm" data-f="pb" title="Plancia personale">' + 'ABCD'.split('').map(o => '<button type="button" data-v="' + o + '"' + (o === bd ? ' class="on"' : '') + '>' + o + '</button>').join('') + '</div>' +
+      '<select class="pt" hidden><option value="h"' + (t === 'h' ? ' selected' : '') + '>Umano</option><option value="a"' + (t === 'a' ? ' selected' : '') + '>Automa</option></select>' +
+      '<select class="pb" hidden>' + 'ABCD'.split('').map(o => '<option' + (o === bd ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></div>';
+  }
+  $('#pNames').innerHTML = h + '<p class="small seat-note">L\'ordine delle righe è il giro del tavolo. Plancia: A, B, C, D.</p>';
+  $('#pNames').querySelectorAll('.seg2 button').forEach(btn => btn.onclick = () => {
+    const seg = btn.parentElement, row = seg.closest('.seat');
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+    row.querySelector('select.' + seg.dataset.f).value = btn.dataset.v;
+    if (seg.dataset.f === 'pt') { const inp = row.querySelector('input.pn'); if (/^(Automa \d+|Giocatore \d+)$/.test(inp.value)) inp.value = btn.dataset.v === 'a' ? 'Automa ' + row.dataset.i : 'Giocatore ' + (+row.dataset.i + 1); }
+  });
+  $('#nPills').innerHTML = [2, 3, 4].map(k => '<button type="button" role="radio" aria-checked="' + (k === n) + '"' + (k === n ? ' class="on"' : '') + ' data-v="' + k + '">' + k + '</button>').join('');
+  $('#nPills').querySelectorAll('button').forEach(btn => btn.onclick = () => { $('#nP').value = btn.dataset.v; newGameDialog(); });
+}
+function homeDeck() {
+  if (typeof HF_DATA === 'undefined') return;
+  const D = HF_DATA, kids = (D.figliFinePartita || []).length + (D.figliIstantanei || []).length;
+  const items = [['carta_prof', 'Professioni', D.professioni.length], ['carta_room', 'Stanze', D.stanze.length], ['sogno', 'Sogni', (D.sogni || []).length], ['parco', 'Parchi', (D.parchi || []).length], ['famiglia', 'Famiglie', (D.famiglie || []).length], ['meeple', 'Figli', kids]];
+  $('#hDeck').innerHTML = '<div class="hp-deckt">Le carte</div><div class="hp-chips">' + items.map(x => '<span class="dchip"><img src="icons/' + x[0] + '.png" alt="">' + x[1] + '<b>' + x[2] + '</b></span>').join('') + '</div>';
 }
 $('#bStart').onclick = () => {
   // le ricerche restano dentro la finestra "Nuova partita": il tavolo usa la classe "pt" anche nei popup dei livelli
   const box = $('#pNames');
   const names = [...box.querySelectorAll('input.pn')].map(i => i.value || 'Giocatore'), boards = [...box.querySelectorAll('select.pb')].map(s => s.value), types = [...box.querySelectorAll('select.pt')].map(s => s.value);
   const seed = $('#seed').value ? +$('#seed').value : undefined;
-  $('#mNew').classList.remove('on');
+  if (netOn()) NET.leave();
   abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
   newGame({ players: names.map((n, i) => ({ name: n, board: boards[i], ai: types[i] === 'a' })), seed });
   G.startedAt = Date.now(); hideHome();
@@ -680,7 +715,13 @@ $('#bSave').onclick = () => {
   a.download = 'the-2-of-us-round' + G.round + '.json'; a.click();
 };
 $('#fileIn').onchange = async e => { const f = e.target.files[0]; if (f) loadState(await f.text()); };
-function loadState(txt) { indexData(); abortPending(); GAMEGEN++; BOTTHINK = null; G = JSON.parse(txt); HISTORY.length = 0; SEL = G.current || 0; SELW = null; running = false; hideHome(); start(); }
+function loadState(txt, fromSave) {
+  indexData(); abortPending(); GAMEGEN++; BOTTHINK = null; G = JSON.parse(txt);
+  // una partita online riaperta dal salvataggio di chi ospita riapre la stanza con lo stesso codice; un file importato si gioca in locale
+  if (G.online && fromSave && typeof NET !== 'undefined' && G.phase !== 'over') NET.resumeHost(G.online);
+  else if (G.online) { delete G.online; if (typeof NET !== 'undefined' && NET.active()) NET.leave(); }
+  HISTORY.length = 0; SEL = G.online ? G.online.mySeat || 0 : (G.current || 0); SELW = null; running = false; hideHome(); start();
+}
 window.addEventListener('load', () => {
   indexData();
   showHome();
@@ -691,15 +732,15 @@ function showHome() {
   const c = $('#hContinue'), foot = $('#hFoot');
   let label = null, info = '';
   if (G) { label = G.phase === 'over' ? 'Torna alla partita finita' : 'Torna alla partita'; info = 'Round ' + G.round + ' · ' + G.players.map(p => p.name).join(', '); }
-  else { const h = savedGame(); if (h) { try { const g = JSON.parse(h); label = g.phase === 'over' ? 'Riapri l\'ultima partita' : 'Continua partita'; info = 'Round ' + g.round + ' · ' + g.players.map(p => p.name).join(', '); } catch (e) { } } }
+  else { const h = savedGame(); if (h) { try { const g = JSON.parse(h); label = g.phase === 'over' ? 'Riapri l\'ultima partita' : g.online ? 'Riapri la partita online (stanza ' + g.online.code + ')' : 'Continua partita'; info = 'Round ' + g.round + ' · ' + g.players.map(p => p.name).join(', '); } catch (e) { } } }
   c.hidden = !label; if (label) c.innerHTML = esc(label) + '<small>' + esc(info) + '</small>';
   const n = hsLoad().length; foot.textContent = n ? 'Partite registrate nell\'Highscore: ' + n : 'Le partite finite dai giocatori umani finiscono nell\'Highscore.';
   $('#home').hidden = false; document.body.classList.add('home-on');
-  setTimeout(() => (label ? c : $('#hNew')).focus(), 0);
+  newGameDialog(); homeDeck();
+  setTimeout(() => (label ? c : $('#bStart')).focus(), 0);
 }
 function hideHome() { $('#home').hidden = true; document.body.classList.remove('home-on'); }
-$('#hContinue').onclick = () => { if (G) { hideHome(); render(); if (G.phase === 'over') showScores(); } else { const h = savedGame(); if (h) loadState(h); } };
-$('#hNew').onclick = newGameDialog;
+$('#hContinue').onclick = () => { if (G) { hideHome(); render(); if (G.phase === 'over') showScores(); } else { const h = savedGame(); if (h) loadState(h, true); } };
 $('#hLoad').onclick = () => $('#fileIn').click();
 $('#hCards').onclick = () => { location.href = 'verifica.html'; };
 $('#hSim').onclick = () => { location.href = 'simulatore.html'; };
@@ -717,7 +758,7 @@ function recordHighscore() {
     const b = sc.breakdown[p.id];
     list.push({ at, name: p.name, total: b.total, nP: G.nP, pos: sc.ranking.indexOf(p.id) + 1, family: p.family, board: p.board,
       kidEnd: p.kids.end, kidInst: p.kids.inst, kidEndIn: !!p.famSlots.child1, kidInstIn: !!p.famSlots.child2, dog: !!p.famSlots.dog, cat: !!p.famSlots.cat,
-      rounds: G.round, closed: G.endTrigger === p.id, cats: Object.fromEntries(SCORE_CATS.map(([k]) => [k, b[k] || 0])) });
+      rounds: G.round, closed: G.endTrigger === p.id, profs: p.workers[0].length + p.workers[1].length, rooms: p.rooms.length, dreams: p.medalsPlaced.length, cats: Object.fromEntries(SCORE_CATS.map(([k]) => [k, b[k] || 0])) });
   }
   G.hsRecorded = true; hsSave(list); IO.update();
 }
@@ -730,12 +771,12 @@ function showHighscores() {
   if (!list.length) h += '<div class="hs-empty">' + (all.length ? 'Nessuna partita con questo numero di giocatori.' : 'Ancora nessuna partita registrata. Quando un giocatore umano finisce una partita, il suo punteggio compare qui.') + '</div>';
   else {
     const kid = (n, inFam) => n ? esc(n) + (inFam ? '' : ' <span class="sub">(non entrato)</span>') : '—';
-    h += '<div class="hs-wrap"><table class="hstab"><thead><tr><th class="n">#</th><th class="n">Punti</th><th>Giocatore</th><th>Famiglia</th><th>Plancia</th><th>Figlio fine partita</th><th>Figlio istantaneo</th><th>Animali</th><th class="n">Round</th>' +
+    h += '<div class="hs-wrap"><table class="hstab"><thead><tr><th class="n">#</th><th class="n">Punti</th><th>Giocatore</th><th>Famiglia</th><th>Plancia</th><th>Figlio fine partita</th><th>Figlio istantaneo</th><th>Animali</th><th class="n">Round</th><th class="n" title="Professioni giocate">Prof.</th><th class="n" title="Stanze giocate">Stanze</th><th class="n" title="Professioni + Stanze">Carte</th><th class="n" title="Medaglie messe sui Sogni">Sogni</th>' +
       SCORE_CATS.map(([k, l]) => '<th class="n" title="' + esc(l) + '">' + esc(l) + '</th>').join('') + '</tr></thead><tbody>';
     list.forEach((e, r) => {
       const d = new Date(e.at);
       h += '<tr class="' + (r === 0 ? 'first' : '') + '" title="' + esc(d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + e.nP + ' giocatori · ' + e.pos + '° posto') + '"><td class="n">' + (r + 1) + '</td><td class="n tot">' + e.total + '</td><td>' + esc(e.name) + '<div class="sub">' + e.nP + 'G · ' + e.pos + '°</div></td><td>' + esc(e.family || '—') + '</td><td>' + esc(e.board || '—') + '</td><td>' + kid(e.kidEnd, e.kidEndIn) + '</td><td>' + kid(e.kidInst, e.kidInstIn) + '</td><td>' +
-        ([e.dog ? 'Cane' : '', e.cat ? 'Gatto' : ''].filter(Boolean).join(', ') || '—') + '</td><td class="n">' + e.rounds + (e.closed ? ' <span class="sub" title="Ha chiuso la partita">★</span>' : '') + '</td>' +
+        ([e.dog ? 'Cane' : '', e.cat ? 'Gatto' : ''].filter(Boolean).join(', ') || '—') + '</td><td class="n">' + e.rounds + (e.closed ? ' <span class="sub" title="Ha chiuso la partita">★</span>' : '') + '</td>' + [e.profs, e.rooms, e.profs == null ? null : e.profs + e.rooms, e.dreams].map(v => '<td class="n">' + (v == null ? '—' : v) + '</td>').join('') +
         SCORE_CATS.map(([k]) => '<td class="n">' + (e.cats[k] || 0) + '</td>').join('') + '</tr>';
     });
     h += '</tbody></table></div><p class="small">★ = ha chiuso lui la partita. Passa sopra una riga per data, numero di giocatori e posizione. I dati restano in questo browser: esporta il CSV per conservarli.</p>';
@@ -744,9 +785,9 @@ function showHighscores() {
   $('#hsClose').onclick = () => $('#mHs').classList.remove('on');
   $('#hsNP').onchange = e => { HS_NP = e.target.value; showHighscores(); };
   $('#hsCsv').onclick = () => {
-    const cols = ['data', 'giocatore', 'punti', 'giocatori', 'posizione', 'famiglia', 'plancia', 'figlio_fine', 'figlio_fine_in_famiglia', 'figlio_istantaneo', 'figlio_istantaneo_in_famiglia', 'cane', 'gatto', 'round', 'ha_chiuso'].concat(SCORE_CATS.map(([k]) => k));
+    const cols = ['data', 'giocatore', 'punti', 'giocatori', 'posizione', 'famiglia', 'plancia', 'figlio_fine', 'figlio_fine_in_famiglia', 'figlio_istantaneo', 'figlio_istantaneo_in_famiglia', 'cane', 'gatto', 'round', 'ha_chiuso', 'professioni', 'stanze', 'carte_totali', 'sogni'].concat(SCORE_CATS.map(([k]) => k));
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = all.map(e => [new Date(e.at).toISOString(), e.name, e.total, e.nP, e.pos, e.family, e.board, e.kidEnd, e.kidEndIn ? 1 : 0, e.kidInst, e.kidInstIn ? 1 : 0, e.dog ? 1 : 0, e.cat ? 1 : 0, e.rounds, e.closed ? 1 : 0].concat(SCORE_CATS.map(([k]) => e.cats[k] || 0)).map(q).join(';'));
+    const rows = all.map(e => [new Date(e.at).toISOString(), e.name, e.total, e.nP, e.pos, e.family, e.board, e.kidEnd, e.kidEndIn ? 1 : 0, e.kidInst, e.kidInstIn ? 1 : 0, e.dog ? 1 : 0, e.cat ? 1 : 0, e.rounds, e.closed ? 1 : 0, e.profs, e.rooms, e.profs == null ? '' : e.profs + e.rooms, e.dreams].concat(SCORE_CATS.map(([k]) => e.cats[k] || 0)).map(q).join(';'));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [cols.join(';')].concat(rows).join('\r\n')], { type: 'text/csv' }));
     a.download = 'the-2-of-us-highscore.csv'; a.click();
   };

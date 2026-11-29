@@ -31,11 +31,12 @@ async function simPlayGame(nP, seed, weightsBySeat) {
       family: p.family, kids: p.kids.end + ' + ' + p.kids.inst,
       cards: allTableauCards(p).map(c => c.name), parks: p.parkCards.length,
       milestones: p.milestonesPlaced, coins: p.coins, income: p.income,
+      played: { p1: p.workers[0].length, p2: p.workers[1].length, rooms: p.rooms.length, dreams: p.medalsPlaced.length },
     })),
   };
 }
 
-function simNewStats() { return { games: 0, rounds: 0, roundsHist: {}, seatWins: {}, seatScore: {}, firstWins: 0, firstGames: 0, cats: {}, winCats: {}, loseCats: {}, margin: 0, cards: {}, families: {}, ms: {}, msFirst: 0, msLast: 0, msGames: 0, act: {}, hob: {} }; }
+function simNewStats() { return { games: 0, rounds: 0, roundsHist: {}, seatWins: {}, seatScore: {}, firstWins: 0, firstGames: 0, cats: {}, winCats: {}, loseCats: {}, margin: 0, cards: {}, families: {}, ms: {}, msFirst: 0, msLast: 0, msGames: 0, act: {}, hob: {}, cp: { all: {}, win: {}, oth: {}, hist: {} } }; }
 function simAddGame(S, g) {
   S.games++; S.rounds += g.rounds; S.roundsHist[g.rounds] = (S.roundsHist[g.rounds] || 0) + 1;
   const win = g.ranking[0]; const nP = g.scores.length;
@@ -49,6 +50,11 @@ function simAddGame(S, g) {
     const tgt = i === win ? S.winCats : S.loseCats;
     for (const k in b) { S.cats[k] = (S.cats[k] || 0) + b[k]; tgt[k] = (tgt[k] || 0) + b[k]; }
     const pl = g.players[i]; const won = i === win ? 1 : 0;
+    if (pl.played) {
+      const pp = pl.played, v = { prof: pp.p1 + pp.p2, best: Math.max(pp.p1, pp.p2), rooms: pp.rooms, total: pp.p1 + pp.p2 + pp.rooms, dreams: pp.dreams };
+      for (const dst of [S.cp.all, won ? S.cp.win : S.cp.oth]) for (const k in v) dst[k] = (dst[k] || 0) + v[k];
+      S.cp.hist[v.total] = (S.cp.hist[v.total] || 0) + 1;
+    }
     for (const c of pl.cards) { const e = S.cards[c] || (S.cards[c] = { played: 0, wins: 0, score: 0, adv: 0, round: 0, rn: 0 }); e.played++; e.wins += won; e.score += b.total; e.adv += b.total - mean; }
     const f = S.families[pl.family] || (S.families[pl.family] = { games: 0, wins: 0, score: 0, adv: 0 }); f.games++; f.wins += won; f.score += b.total; f.adv += b.total - mean;
   });
@@ -78,6 +84,7 @@ function simSummary(S, nP) {
     hob: Object.entries(S.hob).map(([k, v]) => ({ k, perPlayer: v / np })).sort((a, b) => b.perPlayer - a.perPlayer),
     cards: Object.entries(S.cards).map(([name, e]) => ({ name, played: e.played, playRate: e.played / np, winRate: e.wins / e.played, avgScore: e.score / e.played, adv: e.adv / e.played, round: e.rn ? e.round / e.rn : null })),
     families: Object.entries(S.families).map(([name, e]) => ({ name, games: e.games, winRate: e.wins / e.games, avgScore: e.score / e.games, adv: e.adv / e.games })),
+    played: { all: per(S.cp.all, np), win: per(S.cp.win, S.games), oth: per(S.cp.oth, Math.max(1, np - S.games)), hist: S.cp.hist, n: np },
   };
 }
 

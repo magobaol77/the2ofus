@@ -2,9 +2,11 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>the 2 of us – Playtest</title>
+<title>the 2 of us</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="style.css?v=20261123a">
+<link rel="stylesheet" href="style.css?v=20261123c">
+<link rel="stylesheet" href="theme.css?v=20261125a">
+<link rel="stylesheet" href="net.css?v=20261129a">
 </head>
 <body>
 <header id="top">
@@ -22,17 +24,37 @@
 
 
 <section id="home" class="home" aria-label="Schermata iniziale">
-  <div class="home-card">
+  <div class="home-hero">
+    <p class="home-kicker">Un gioco di lavoro, casa e famiglia</p>
     <h1 class="home-title"><span class="brand-the">the</span> 2 of us</h1>
-    <p class="home-sub">Playtest · 2–4 giocatori</p>
-    <div class="home-menu">
-      <button class="hbtn primary" id="hContinue" hidden>Continua partita</button>
-      <button class="hbtn" id="hNew">Nuova partita</button>
-      <button class="hbtn" id="hLoad">Importa partita</button>
-      <button class="hbtn" id="hCards" title="Controlla tutte le carte e come le applica il motore">Carte</button>
-      <button class="hbtn" id="hSim" title="Partite tra automi, statistiche, allenamento">Simulatore</button>
-      <button class="hbtn" id="hScores">Highscore</button>
+    <p class="home-lead">Costruite la vostra casa stanza dopo stanza, fate carriera, crescete i figli e inseguite i vostri sogni. Vince la coppia che vive la vita più piena.</p>
+    <div class="home-fan" aria-hidden="true">
+      <img src="cards/r_pool_room.jpg" alt="">
+      <img src="cards/p_architect.jpg" alt="">
+      <img src="cards/r_greenhouse.jpg" alt="">
     </div>
+  </div>
+  <div class="home-panel">
+    <button class="hcontinue" id="hContinue" hidden>Continua partita</button>
+    <div class="hp-sec">
+      <div class="hp-row"><span class="hp-lab">Giocatori</span>
+        <div class="pills" id="nPills" role="radiogroup" aria-label="Numero di giocatori"></div>
+        <select id="nP" hidden><option>2</option><option>3</option><option>4</option></select>
+      </div>
+      <div id="pNames"></div>
+      <details class="hp-adv"><summary>Opzioni avanzate</summary>
+        <label class="hp-seed">Seme casuale <input id="seed" size="8" placeholder="es. 42"></label>
+        <p class="small">Stesso seme = stesse carte, utile per rigiocare una partita.</p>
+      </details>
+    </div>
+    <button class="hstart" id="bStart">Inizia la partita</button>
+    <div class="home-menu">
+      <button class="hbtn" id="hLoad"><img src="icons/carta_any.png" alt="">Importa partita</button>
+      <button class="hbtn" id="hCards" title="Controlla tutte le carte e come le applica il motore"><img src="icons/sogno.png" alt="">Carte</button>
+      <button class="hbtn" id="hSim" title="Partite tra automi, statistiche, allenamento"><img src="icons/meeple.png" alt="">Simulatore</button>
+      <button class="hbtn" id="hScores"><img src="icons/oro.png" alt="">Highscore</button>
+    </div>
+    <div class="hp-deck" id="hDeck"></div>
     <p class="small home-foot" id="hFoot"></p>
   </div>
 </section>
@@ -48,26 +70,21 @@
 <div id="peek" class="peek" hidden></div>
 <aside id="logPanel" class="logpanel" hidden><div class="lp-head"><b>Diario</b><button id="bLogClose" aria-label="Chiudi il diario">✕</button></div><div id="log"></div></aside>
 
-<div class="modal" id="mNew"><div class="box">
-  <h3>Nuova partita</h3>
-  <label>Numero di giocatori <select id="nP"><option>2</option><option>3</option><option>4</option></select></label>
-  <div id="pNames"></div>
-  <label>Seme casuale (facoltativo) <input id="seed" size="10" placeholder="es. 42"></label>
-  <p class="small">Ogni posto può essere Umano o Automa. Gli umani giocano a turno sullo stesso schermo. La partita si salva da sola nel browser.</p>
-  <button class="go" id="bStart">Inizia</button> <button class="btn" id="bCancelNew">Chiudi</button>
-</div></div>
+<div class="modal" id="mNew" hidden><div class="box"><button id="bCancelNew" hidden></button></div></div>
 <div class="modal" id="mFix"><div class="box" id="fixBox"></div></div>
 <div class="modal" id="mScore"><div class="box score" id="scoreBox"></div></div>
 <div class="modal" id="mHs"><div class="box hs" id="hsBox"></div></div>
 <input type="file" id="fileIn" accept=".json" style="display:none">
 
 <script src="board-data.js?v=20261123a"></script>
-<script src="effects-data.js?v=20261123a"></script>
+<script src="effects-data.js?v=20261125a"></script>
 <script src="card-logic.js?v=20261123a"></script>
 <script src="card-images.js?v=20261123a"></script>
 <script src="engine.js?v=20261123b"></script>
 <script src="bot-weights.js?v=20261123a"></script>
 <script src="bot.js?v=20261123a"></script>
-<script src="ui.js?v=20261123a"></script>
+<script src="ui.js?v=20261129a"></script>
+<script src="peerjs.min.js?v=1.5.5"></script>
+<script src="net.js?v=20261129a"></script>
 </body>
 </html>

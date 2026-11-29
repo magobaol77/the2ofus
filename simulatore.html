@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>the 2 of us – Simulatore automi</title>
 <link rel="stylesheet" href="style.css?v=20261121a">
+<link rel="stylesheet" href="theme.css?v=20261125a">
 <style>
   body{padding-bottom:40px}
   .wrap{max-width:1200px;margin:0 auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
@@ -62,6 +63,10 @@
     <div><div class="sect">Durata della partita (round)</div><div class="hist" id="hist"></div></div>
     <div><div class="sect">Milestone: quante per partita e in che round arrivano</div><table class="t" id="ms"></table></div>
   </div>
+  <div class="cols">
+    <div><div class="sect">Carte giocate per giocatore per partita: vincitore contro gli altri</div><table class="t" id="cp"></table></div>
+    <div><div class="sect">Carte giocate in totale (Professioni + Stanze) per giocatore</div><div class="hist" id="cphist"></div><p class="note" id="cpnote"></p></div>
+  </div>
   <div class="sect">Punti medi per categoria: vincitore contro gli altri</div>
   <table class="t" id="cats"></table>
   <div class="cols">
@@ -100,7 +105,7 @@
 <script src="engine.js?v=20261120d"></script>
 <script src="bot-weights.js?v=20261120d"></script>
 <script src="bot.js?v=20261120d"></script>
-<script src="sim-core.js?v=20261120d"></script>
+<script src="sim-core.js?v=20261123d"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -143,6 +148,14 @@ function showResults(R, nP) {
   $('#hist').innerHTML = hh;
   $('#ms').innerHTML = '<tr><th>Fonte</th><th>Per partita</th><th>Round medio</th></tr>' + R.ms.map(m => '<tr><td>' + esc(m.src) + '</td><td>' + m.perGame.toFixed(2) + '</td><td>' + f1(m.round) + '</td></tr>').join('');
   $('#cats').innerHTML = '<tr><th>Categoria</th><th>Vincitore</th><th>Altri</th><th>Media</th><th>Differenza</th></tr>' + Object.keys(CAT_L).map(k => { const w = R.winCats[k] || 0, l = R.loseCats[k] || 0; return '<tr' + (k === 'total' ? ' class="hl"' : '') + '><td>' + CAT_L[k] + '</td><td>' + f1(w) + '</td><td>' + f1(l) + '</td><td>' + f1(R.cats[k] || 0) + '</td><td>' + sgn(w - l) + '</td></tr>'; }).join('');
+  const CP = R.played;
+  if (CP && CP.n) {
+    const rowsCP = [['prof', 'Professioni'], ['best', '… sul genitore con più carte'], ['rooms', 'Stanze'], ['total', 'Totale carte'], ['dreams', 'Sogni realizzati (medaglie sui Sogni)']];
+    $('#cp').innerHTML = '<tr><th>Tipo</th><th>Vincitore</th><th>Altri</th><th>Media</th><th>Differenza</th></tr>' + rowsCP.map(([k, l]) => { const w = CP.win[k] || 0, o = CP.oth[k] || 0; return '<tr' + (k === 'total' ? ' class="hl"' : '') + '><td>' + l + '</td><td>' + f1(w) + '</td><td>' + f1(o) + '</td><td>' + f1(CP.all[k] || 0) + '</td><td>' + sgn(w - o) + '</td></tr>'; }).join('');
+    const ks = Object.keys(CP.hist).map(Number); const a = Math.min(...ks), b = Math.max(...ks), tp = Math.max(...Object.values(CP.hist)); let ch = '', in1214 = 0;
+    for (let t = a; t <= b; t++) { const n = CP.hist[t] || 0; if (t >= 12 && t <= 14) in1214 += n; ch += '<div title="' + n + ' giocatori con ' + t + ' carte">' + (n || '') + '<i style="height:' + (100 * n / tp) + '%"></i><span class="rl">' + t + '</span></div>'; }
+    $('#cphist').innerHTML = ch; $('#cpnote').textContent = 'Tra 12 e 14 carte: ' + pct(in1214 / CP.n) + ' dei giocatori.';
+  }
   $('#act').innerHTML = '<tr><th>Mossa</th><th>Volte</th></tr>' + R.act.map(a => '<tr><td>' + esc(ACT_L(a.k)) + '</td><td>' + a.perPlayer.toFixed(1) + '</td></tr>').join('');
   $('#hob').innerHTML = '<tr><th>Azione Hobby</th><th>Volte</th></tr>' + R.hob.map(a => '<tr><td>' + esc(HOB_L(a.k)) + '</td><td>' + a.perPlayer.toFixed(1) + '</td></tr>').join('');
   $('#fam').innerHTML = '<tr><th>Famiglia</th><th>Partite</th><th>Vittorie</th><th>Vantaggio</th></tr>' +

@@ -568,3 +568,7 @@ body.home-on{overflow:hidden}
 .hs-wrap{overflow:auto;max-height:62vh}
 .hs-empty{padding:26px;text-align:center;color:var(--muted)}
 .btn.warn{background:#FCE9E7;border-color:var(--red);color:var(--red)}
+/* scelta della coppia di Figli: due carte affiancate dentro la stessa casella */
+.prompt .cardopts.pairs{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.prompt .kidpair{display:flex;gap:6px}
+.prompt .kidpair img.card{flex:1 1 0;min-width:0;width:auto;max-width:calc(50% - 3px)}

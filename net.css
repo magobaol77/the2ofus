@@ -1,0 +1,22 @@
+/* the 2 of us – partita online */
+.home-net{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.home-net .hbtn{border-color:#9CC3A2;background:#F4FBF3}
+.netbar{display:inline-flex;align-items:center;gap:6px}
+.netbar[hidden]{display:none}
+.netbar .nd{width:9px;height:9px;border-radius:50%;display:inline-block;background:#C0392B}
+.netbar .nd.ok{background:#3FAE5A}
+.netbox{width:min(520px,94vw)}
+.nethead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nethead h3{margin:0}
+.netbox .hp-row{display:flex;align-items:center;gap:12px;margin:8px 0}
+.nseats{display:flex;flex-direction:column;margin:8px 0}
+.nseat{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
+.nnm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nst{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#F3E6D0;color:var(--muted)}
+.nst.ok{background:#E2F3E4;color:#23733A}
+.nst.wait{background:#FFF1D9;color:#A55A12}
+.ncode{display:flex;align-items:center;gap:12px;margin:10px 0;padding:10px 14px;border-radius:16px;background:#FFF6E6;border:1px solid var(--line)}
+.ncode b{font-size:30px;letter-spacing:.18em;font-family:var(--display, inherit)}
+.nstatus{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:#F6F1E7;font-size:13px}
+.netbox .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.netbox label input{width:100%;box-sizing:border-box;margin-top:4px;font-size:15px}
