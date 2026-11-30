@@ -9,13 +9,30 @@ const NET = (() => {
   const CHUNK = 48000;          // caratteri per messaggio (il canale dati regge circa 256 KB per messaggio)
   const PING_MS = 5000, DEAD_MS = 17000;
   const PROTO = 1;
+  // Ponte (TURN) facoltativo e più affidabile: incolla qui l'indirizzo delle credenziali Metered/Open Relay
+  // (es. 'https://NOMEAPP.metered.live/api/v1/turn/credentials?apiKey=CHIAVE'). Vuoto = solo i server gratuiti di PeerJS.
+  const TURN_URL = '';
+  const ICE_BASE = [
+    { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  ];
+  let iceServers = ICE_BASE.slice(), iceReady = null;
+  function loadIce() {
+    if (iceReady) return iceReady;
+    if (!TURN_URL) return (iceReady = Promise.resolve());
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = setTimeout(() => ctl && ctl.abort(), 5000);
+    iceReady = fetch(TURN_URL, ctl ? { signal: ctl.signal } : {}).then(r => r.json()).then(list => { if (Array.isArray(list) && list.length) iceServers = ICE_BASE.concat(list); })
+      .catch(e => console.warn('ponte TURN non disponibile', e)).finally(() => clearTimeout(t));
+    return iceReady;
+  }
 
   let role = null;              // 'host' | 'guest' | null
   let peer = null, code = null;
   let status = '';              // riga di stato mostrata nella barra e nella finestra
   // chi ospita
   let seats = [];               // [{type:'host'|'remote'|'ai', name, token, conn, lastSent, seen}]
-  let started = false, rp = null, askId = 0, dirtyT = null, openTries = 0;
+  let started = false, rps = {}, askId = 0, dirtyT = null, openTries = 0;
   // ospite
   let closed = false;           // l'ospite resta a guardare la partita dopo che la stanza è stata chiusa
   let hostConn = null, hostSeen = 0, mySeat = 0, myName = '', myToken = '', welcomed = false, gotState = false, lastWait = null, seatsInfo = [], lobbyInfo = null, reconnectT = null, scoresShown = false;
@@ -60,7 +77,8 @@ const NET = (() => {
   function botBusy() { return typeof Bot !== 'undefined' && Bot.busy; }
   function newPeer(id) {
     if (typeof Peer === 'undefined') { setStatus('Manca il file peerjs.min.js nella cartella del gioco.'); return null; }
-    const p = id ? new Peer(id, { debug: 1 }) : new Peer({ debug: 1 });
+    const opts = { debug: 1, config: { iceServers } };
+    const p = id ? new Peer(id, opts) : new Peer(opts);
     p.on('disconnected', () => { setTimeout(() => { if (peer === p && !p.destroyed) try { p.reconnect(); } catch (e) { } }, 2500); });
     return p;
   }
@@ -83,6 +101,9 @@ const NET = (() => {
   // ---------- chi ospita ----------
   function openRoom(c, onOk) {
     code = c; setStatus('Apro la stanza ' + code + '…');
+    loadIce().then(() => { if (role === 'host' && !peer && code === c) openRoomNow(c, onOk); });
+  }
+  function openRoomNow(c, onOk) {
     const p = newPeer(PREFIX + code); if (!p) return;
     peer = p;
     p.on('open', () => { openTries = 0; setStatus(started ? 'Stanza ' + code + ' riaperta: gli altri possono rientrare.' : 'Stanza aperta. Manda il codice agli altri giocatori.'); startPing(); if (onOk) onOk(); });
@@ -124,13 +145,20 @@ const NET = (() => {
       if (started && G && G.online) G.online.seats[idx].token = m.token;
       send(conn, { t: 'welcome', seat: idx, name: s.name, code, host: seats[0].name });
       if (!started) broadcastLobby();
-      else { flushTo(s, true); if (rp && rp.pid === idx) sendAsk(); }
+      else { flushTo(s, true); if (rps[idx]) sendAsk(idx); }
       drawModal(); if (started) render();
       return;
     }
     if (m.t === 'answer') {
-      if (i < 0 || !rp || rp.pid !== i || m.id !== rp.id) return;
-      const r = rp; rp = null; r.resolve(m.v);
+      const r = rps[i];
+      if (i < 0 || !r || m.id !== r.id) return;
+      delete rps[i]; r.resolve(m.v); render();
+      return;
+    }
+    if (m.t === 'undoTurn') {
+      const r = rps[i];
+      if (i < 0 || !r || !canUndoTurn(i)) return;
+      delete rps[i]; send(conn, { t: 'cancel', id: r.id }); r.reject({ undoTurn: true, pid: i });
       return;
     }
   }
@@ -144,7 +172,7 @@ const NET = (() => {
   function broadcastLobby() { const m = lobbyPublic(); seats.forEach(s => isOpen(s.conn) && send(s.conn, m)); }
   function redact(seat) {
     const g = Object.assign({}, G);
-    g.deck = G.deck.map(() => 0); g.rngState = 0; g._answers = []; delete g.online; delete g.hsRecorded;
+    g.deck = G.deck.map(() => 0); g.rngState = 0; g._answers = []; g.online = { guest: true }; delete g.hsRecorded;
     g.cfg = Object.assign({}, G.cfg, { seed: null });
     g.parks = Object.assign({}, G.parks, { stack: G.parks.stack.map(() => 0), unused: [] });
     g.players = G.players.map(p => p.id === seat ? p : Object.assign({}, p, { hand: p.hand.map(() => ({ uid: 0, kind: 'hidden', name: '' })) }));
@@ -164,14 +192,14 @@ const NET = (() => {
     seats.forEach(s => s.type === 'remote' && flushTo(s));
   }
   function dirty() { if (role !== 'host' || dirtyT) return; dirtyT = setTimeout(() => { dirtyT = null; flush(); }, 40); }
-  function sendAsk() {
-    if (!rp) return; const s = seats[rp.pid]; if (!isOpen(s.conn)) return;
-    if (botBusy()) return setTimeout(sendAsk, 60);
+  function sendAsk(pid) {
+    const r = rps[pid]; if (!r) return; const s = seats[pid]; if (!isOpen(s.conn)) return;
+    if (botBusy()) return setTimeout(() => sendAsk(pid), 60);
     flushTo(s);
-    send(s.conn, { t: 'ask', id: rp.id, pid: rp.pid, prompt: rp.prompt });
+    send(s.conn, { t: 'ask', id: r.id, pid, prompt: r.prompt });
   }
   function remoteAsk(pid, prompt) {
-    return new Promise(resolve => { rp = { id: ++askId, pid, prompt, resolve }; BOTTHINK = null; render(); sendAsk(); });
+    return new Promise((resolve, reject) => { rps[pid] = { id: ++askId, pid, prompt, resolve, reject }; if (!prompt.parallel) BOTTHINK = null; render(); sendAsk(pid); });
   }
   function hostStart() {
     abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
@@ -195,23 +223,38 @@ const NET = (() => {
     const toks = store.get('tokens', {}); myToken = toks[code] || (toks[code] = rnd(16)); store.set('tokens', toks);
     store.set('last', { code, name: myName });
     welcomed = false; gotState = false; scoresShown = false; lobbyInfo = null; closed = false;
-    setStatus('Mi collego alla stanza ' + code + '…');
-    const p = newPeer(); if (!p) return;
-    peer = p;
-    p.on('open', () => connectHost());
+    setStatus('Mi collego al servizio delle stanze…');
+    loadIce().then(() => {
+      if (role !== 'guest' || peer) return;
+      const p = newPeer(); if (!p) return;
+      peer = p;
+      p.on('open', () => { setStatus('Stanza ' + code + ': apro il canale diretto con chi ospita…'); connectHost(); });
+      bindGuestErrors(p);
+    });
+    // se dopo 12 s il servizio delle stanze non ha risposto, lo dico
+    setTimeout(() => { if (role === 'guest' && !welcomed && (!peer || !peer.open)) setStatus('Il servizio delle stanze (PeerJS) non risponde da questo PC: controlla la connessione a internet, un firewall o un antivirus.'); }, 12000);
+  }
+  function bindGuestErrors(p) {
     p.on('error', err => {
       if (peer !== p) return;
       if (err.type === 'peer-unavailable') {
-        if (welcomed) { setStatus('Chi ospita non è raggiungibile: riprovo…'); scheduleReconnect(); }
+        if (welcomed || hostConn === null && reconnectT) { setStatus('Chi ospita non è raggiungibile: riprovo…'); scheduleReconnect(); }
         else setStatus('Stanza ' + code + ' non trovata. Controlla il codice e che chi ospita abbia la stanza aperta.');
       } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') setStatus('Problema di rete (' + err.type + '): riprovo…');
       else console.warn('PeerJS', err.type, err);
     });
   }
+  function iceState(conn) { try { const pc = conn.peerConnection; return pc ? pc.iceConnectionState + '/' + pc.connectionState : 'nessuno'; } catch (e) { return '?'; } }
   function connectHost() {
     if (role !== 'guest' || !peer || peer.destroyed) return;
     const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
     hostConn = conn;
+    setTimeout(() => {
+      if (hostConn !== conn || conn.open || role !== 'guest') return;
+      const st = iceState(conn);
+      setStatus('La stanza ' + code + ' esiste ma il canale diretto non si apre (stato: ' + st + '). ' + (welcomed ? 'Riprovo…' : 'Di solito è il router o un firewall che blocca il collegamento tra i due PC. Riprovo…'));
+      try { conn.close(); } catch (e) { } hostConn = null; scheduleReconnect();
+    }, 15000);
     conn.on('open', () => { hostSeen = Date.now(); send(conn, { t: 'hello', name: myName, token: myToken, fp: FP }); startPing(); });
     conn.on('data', d => { if (hostConn !== conn) return; hostSeen = Date.now(); try { recv(d, guestMsg); } catch (e) { console.warn(e); } });
     conn.on('close', () => { if (hostConn !== conn) return; hostConn = null; if (role === 'guest' && welcomed) { setStatus('Connessione persa: riprovo…'); scheduleReconnect(); } });
@@ -235,6 +278,7 @@ const NET = (() => {
       if (G.phase === 'over' && !scoresShown) { scoresShown = true; showScores(); }
       return;
     }
+    if (m.t === 'cancel') { if (PENDING && PENDING.netId === m.id) { PENDING = null; houseState = null; SELW = null; JOLLY = 0; render(); } return; }
     if (m.t === 'ask') {
       if (PENDING && PENDING.netId === m.id) return; // richiesta già aperta (rinvio dopo riconnessione)
       showLocalPrompt(m.pid, m.prompt, v => send(hostConn, { t: 'answer', id: m.id, v }), () => { });
@@ -251,15 +295,16 @@ const NET = (() => {
     if (role === 'guest' && PENDING && PENDING.netId != null) { PENDING = null; }
     if (role === 'guest' && gotState) G = null; // lo stato dell'ospite è incompleto (mani altrui nascoste): non si gioca in locale
     closed = false;
-    role = null; seats = []; started = false; rp = null; hostConn = null; welcomed = false; gotState = false; lobbyInfo = null; seatsInfo = [];
+    role = null; seats = []; started = false; rps = {}; hostConn = null; welcomed = false; gotState = false; lobbyInfo = null; seatsInfo = [];
     if (!silent) setStatus('');
     drawBar();
   }
   function waitInfo() {
     if (role === 'guest') return lastWait && !(lastWait.pid === mySeat && !lastWait.bot) ? lastWait : null;
-    if (rp) return { pid: rp.pid, title: rp.prompt.title, turn: !!rp.prompt.turnMenu, offline: !isOpen(seats[rp.pid] && seats[rp.pid].conn) };
+    const open = Object.values(rps);
+    if (open.length) { const r = open[0]; return { pid: r.pid, title: r.prompt.title, turn: !!r.prompt.turnMenu, end: !!r.prompt.endTurn, others: open.slice(1).map(x => x.pid), offline: !isOpen(seats[r.pid] && seats[r.pid].conn) }; }
     if (BOTTHINK) return { pid: BOTTHINK.pid, title: BOTTHINK.title, bot: true, turn: !!(BOTTHINK.title === 'sceglie la mossa') };
-    if (PENDING) return { pid: PENDING.pid, title: PENDING.prompt.title, turn: !!PENDING.prompt.turnMenu };
+    if (PENDING) return { pid: PENDING.pid, title: PENDING.prompt.title, turn: !!PENDING.prompt.turnMenu, end: !!PENDING.prompt.endTurn };
     return null;
   }
   function seatList() { return role === 'host' ? seats.map(s => ({ type: s.type, name: s.name, on: s.type !== 'remote' || isOpen(s.conn) })) : seatsInfo; }
@@ -333,7 +378,7 @@ const NET = (() => {
         h += '<p class="small">Se rientri dopo una disconnessione usa lo stesso nome: riprendi il tuo posto.</p>';
         h += '<div class="btns"><button class="go" id="nJoin">Entra</button></div>';
       } else {
-        h += '<div class="ncode"><span class="small">Stanza</span><b>' + esc(code) + '</b></div>';
+        h += '<div class="ncode"><span class="small">Codice</span><b>' + esc(code) + '</b></div>';
         if (lobbyInfo) h += '<div class="nseats">' + seatRowsHTML(lobbyInfo.seats, false) + '</div><p class="small">Aspetta che chi ospita inizi la partita.</p>';
         h += '<div class="btns"><button class="btn" id="nLeave">Esci dalla stanza</button></div>';
       }
@@ -384,7 +429,9 @@ const NET = (() => {
     active: () => role === 'host' ? started : role === 'guest' ? gotState : false,
     isRemoteSeat: pid => role === 'host' && started && !!seats[pid] && seats[pid].type === 'remote',
     remoteAsk, resumeHost, leave, waitInfo, seatTag,
+    requestUndo() { if (role === 'guest' && isOpen(hostConn) && PENDING) send(hostConn, { t: 'undoTurn' }); },
+    pendingPids: () => Object.keys(rps).map(Number),
     dirty, afterRender() { if (role === 'host') dirty(); drawBar(); },
-    _debug: () => ({ role, code, started, seats: seats.map(s => ({ type: s.type, name: s.name, on: isOpen(s.conn) })), rp: rp && { pid: rp.pid, id: rp.id }, mySeat, welcomed, gotState, status }),
+    _debug: () => ({ role, code, started, fp: FP, turn: !!TURN_URL, ice: iceServers.length, peerOpen: !!(peer && peer.open), peerId: peer && peer.id, conn: hostConn ? { open: hostConn.open, ice: iceState(hostConn) } : null, hostConns: seats.map(s => s.conn ? iceState(s.conn) : null), seats: seats.map(s => ({ type: s.type, name: s.name, on: isOpen(s.conn) })), rps: Object.keys(rps), mySeat, welcomed, gotState, status }),
   };
 })();

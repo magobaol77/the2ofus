@@ -7,6 +7,7 @@ const UNDO = { undo: true };
 
 // ---------- utilità ----------
 function rng() { // mulberry32 con stato in G
+  G.revealed = true; // un esito casuale è informazione nuova: il turno non si può più annullare (online)
   let t = (G.rngState += 0x6D2B79F5);
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -106,20 +107,22 @@ function newPlayer(id, name, board) {
     kidCharges: 0, relax: [], rewards: {}, chainsDone: {}, workersAvail: [true, true], jollyUsedTurn: 0, played: [], hobbyFree: false,
   };
 }
-function drawPark() { return G.parks.stack.length ? { id: G.parks.stack.pop(), trees: {} } : null; }
+function drawPark() { if (G.parks.stack.length) G.revealed = true; return G.parks.stack.length ? { id: G.parks.stack.pop(), trees: {} } : null; }
 
 async function setupStep() {
   const nP = G.nP;
   log('Nuova partita: ' + G.players.map(p => p.name).join(', '));
   const fams = shuffle(HF_DATA.famiglie.map(f => f.nome));
-  for (const p of G.players) {
-    const dealt = [drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean);
-    const two = [fams.pop(), fams.pop()];
-    // un'unica schermata: 4 carte da tenere + famiglia
-    const r = await ask(p.id, { type: 'setup', title: 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: two, options: dealt.map(c => ({ label: c.name, value: c.uid, card: c })) });
-    dealt.forEach(c => r.keep.includes(c.uid) ? p.hand.push(c) : G.discard.push(c));
-    p.family = two[r.family];
-  }
+  const offers = G.players.map(p => ({ p, dealt: [drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean), two: [fams.pop(), fams.pop()] }));
+  const mkPrompt = o => ({ type: 'setup', title: 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) });
+  const apply = (o, r) => { o.dealt.forEach(c => r.keep.includes(c.uid) ? o.p.hand.push(c) : G.discard.push(c)); o.p.family = o.two[r.family]; };
+  if (G.online) {
+    // online: tutti scelgono insieme; le risposte si registrano nell'ordine dei giocatori (serve agli automi per rigiocare il passo)
+    IO.update();
+    const res = await Promise.all(offers.map(o => IO.ask(o.p.id, Object.assign(mkPrompt(o), { parallel: true }))));
+    res.forEach(r => { G._decisions = (G._decisions || 0) + 1; (G._answers = G._answers || []).push(r); });
+    offers.forEach((o, i) => apply(o, res[i]));
+  } else for (const o of offers) apply(o, await ask(o.p.id, mkPrompt(o)));
   // coppie figli
   const ke = shuffle(HF_DATA.figliFinePartita.map(k => k.nome)), ki = shuffle(HF_DATA.figliIstantanei.map(k => k.nome));
   const pairs = []; for (let i = 0; i <= nP; i++) pairs.push({ end: ke[i], inst: ki[i] });
@@ -140,6 +143,7 @@ async function setupStep() {
 
 // ---------- mazzo e display ----------
 function drawCard() {
+  G.revealed = true;
   if (!G.deck.length) { if (!G.discard.length) return null; G.deck = shuffle(G.discard); G.discard = []; log('Mazzo rimescolato'); }
   return G.deck.pop();
 }
@@ -842,8 +846,13 @@ async function hobbyMenu(p) {
 }
 function hobbyPrice(p) { return Math.max(0, hobbyCost(p.hobby) - (hasFlag(p, 'hobbyDiscount') || 0)); }
 
+// online: dopo l'azione il turno passa solo con "Fine turno"; fino ad allora si può annullare (se non si è visto nulla di nascosto)
+async function confirmEndTurn(p) {
+  if (!G.online || p.ai) return;
+  await ask(p.id, { type: 'choose', title: 'Fine del turno', endTurn: true, options: [{ label: 'Fine turno', value: 1 }] });
+}
 async function playerTurn(p) {
-  p.jollyUsedTurn = 0;
+  p.jollyUsedTurn = 0; G.revealed = false;
   const opts = [];
   const helper = kidReady(p, 'placeOccupied');
   for (let w = 0; w < 2; w++) if (p.workersAvail[w]) {
@@ -862,10 +871,10 @@ async function playerTurn(p) {
   const v = await choose(p.id, 'Il tuo turno', opts, { forceAsk: true, turnMenu: true });
   stCount('act', v.t === 'place' ? v.a : v.t, p.id);
   if (v.t === 'pass') { G.passed.push(p.id); log('passa', p.id); return; }
-  if (v.t === 'coins') { p.workersAvail[v.w] = false; (G.coinsPlaced = G.coinsPlaced || []).push({ pid: p.id, w: v.w }); p.coins += 2; log('prende 2 monete', p.id); return; }
+  if (v.t === 'coins') { p.workersAvail[v.w] = false; (G.coinsPlaced = G.coinsPlaced || []).push({ pid: p.id, w: v.w }); p.coins += 2; log('prende 2 monete', p.id); await confirmEndTurn(p); return; }
   if (v.t === 'hobby') {
     p.coins -= hc; p.hobby++; log('avanza sul tracciato Hobby pagando ' + hc, p.id);
-    await hobbyMenu(p); return;
+    await hobbyMenu(p); await confirmEndTurn(p); return;
   }
   // piazzamento
   let virt = 0;
@@ -878,6 +887,7 @@ async function playerTurn(p) {
   else j = await useJollyForStrength(p, base);
   log('Lavoratore ' + (v.w + 1) + ' su ' + ACTIONS[v.a].name + ' (forza ' + (base + j) + ')', p.id);
   await performAction(p, v.a, v.w, base + j);
+  await confirmEndTurn(p);
 }
 
 // ---------- fasi ----------
@@ -925,6 +935,7 @@ async function actionStep() {
   if (!nx) { G.phase = 'endRound'; return; }
   G.current = nx.pid;
   await playerTurn(P(nx.pid));
+  P(nx.pid).jollyUsedTurn = 0;
   await endOfTurnParks(nx.pid);
   refillDisplay();
   G.turnPos = (nx.pos + 1) % G.turnOrder.length;
@@ -947,9 +958,11 @@ async function endRound() {
 }
 async function finalStep() {
   if (!G.finalQueue.length) { G.phase = 'over'; G.scores = finalScores(); log('— Partita terminata —'); return; }
-  const pid = G.finalQueue.shift(); G.current = pid; const p = P(pid); p.jollyUsedTurn = 0;
+  const pid = G.finalQueue.shift(); G.current = pid; const p = P(pid); p.jollyUsedTurn = 0; G.revealed = false;
   log('ultima azione Hobby', pid);
   await hobbyMenu(p);
+  await confirmEndTurn(p);
+  p.jollyUsedTurn = 0;
   await endOfTurnParks(pid);
   refillDisplay();
 }
@@ -1122,6 +1135,9 @@ function restore(stepsBack) {
   for (let i = 0; i < stepsBack && HISTORY.length; i++) s = HISTORY.pop();
   if (s) G = JSON.parse(s);
 }
+function canUndoTurn(pid) {
+  return !!(G && G.online && (G.phase === 'actions' || G.phase === 'final') && G.current === pid && !G.revealed && !P(pid).ai);
+}
 function stepIsBot() {
   if (G.phase === 'actions') { const nx = nextActive(); return !!(nx && P(nx.pid).ai); }
   if (G.phase === 'final') return !!(G.finalQueue && G.finalQueue.length && P(G.finalQueue[0]).ai);
@@ -1141,6 +1157,7 @@ async function runGame(maxSteps = Infinity) {
     try { await step(); }
     catch (e) {
       if (e && e.abort) return;
+      if (e && e.undoTurn) { restore(1); log('annulla il turno e ricomincia', e.pid); IO.update(); continue; }
       if (e && e.undo) { const back = G._decisions ? 1 : 2; restore(back); while (HISTORY.length && stepIsBot()) restore(1); IO.update(); continue; }
       throw e;
     }

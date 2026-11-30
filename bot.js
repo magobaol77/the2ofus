@@ -236,6 +236,7 @@ function botCandidates(pid, pr) {
 Bot.decide = async function (pid, pr) {
   const t0 = Date.now(); Bot.stats.decisions++;
   if (pr.type === 'multi') return botPolicy(pid, pr);
+  if (pr.parallel) { const c = botCandidates(pid, pr); return c.length ? c[0] : botPolicy(pid, pr); } // scelte simultanee (online): niente simulazione
   const cands = botCandidates(pid, pr);
   if (cands.length === 0) return botPolicy(pid, pr);
   if (cands.length === 1) return cands[0];

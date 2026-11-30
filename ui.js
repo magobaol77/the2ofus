@@ -343,11 +343,17 @@ function renderDock() {
     let cls = 'no', st = '';
     if (c.kind === 'dream') { cls = 'dream'; st = 'Sogno'; }
     else {
-      const cost = cardCost(p, c, 0); const miss = prereqMissing(p, c);
+      // stesso criterio di canPlay del motore: requisito (con i jolly ancora usabili), spazio in casa, monete (anche a metà prezzo con il figlio)
+      const cost = cardCost(p, c, 0); const miss = prereqMissing(p, c); const d = cardData(c);
+      const half = c.kind === 'prof' && kidReady(p, 'profHalf') ? cardCost(p, c, 0, true) : null;
+      const pay = half != null && half < cost ? half : cost;
+      const txt = 'costo ' + cost + (pay < cost ? ' (' + pay + ' con il figlio)' : '');
+      const noRoom = c.kind === 'room' && d.dim > 0 && !validPlacements(p, d.forma).length;
       if (miss > jollyLeft(p)) st = miss >= 99 ? 'requisito Stress' : 'mancano ' + miss + ' icone';
-      else if (miss) { cls = 'jl'; st = 'costo ' + cost + ' · ' + miss + ' jolly'; }
-      else if (p.coins >= cost) { cls = 'ok'; st = 'costo ' + cost; }
-      else st = 'costo ' + cost + ' · troppo cara';
+      else if (noRoom) st = txt + ' · niente spazio in casa';
+      else if (p.coins < pay) st = txt + ' · troppo cara' + (miss ? ' (+' + miss + ' jolly)' : '');
+      else if (miss) { cls = 'jl'; st = txt + ' · ' + miss + ' jolly'; }
+      else { cls = 'ok'; st = txt; }
     }
     h += '<div class="hc2 ' + cls + '">' + cardImg(c.name) + '<span class="st">' + st + '</span></div>';
   }
@@ -365,9 +371,15 @@ function renderDock() {
         SELW == null ? '1. Clicca un tuo lavoratore (o premi 1 / 2) · 2. scegli i jolly · 3. clicca lo spazio azione. Oppure clicca la casella evidenziata del tracciato Hobby.' :
           'Lavoratore ' + (SELW + 1) + ' selezionato' + (JOLLY ? ' con ' + JOLLY + ' jolly' : '') + ': clicca uno spazio azione o "Prendi 2 monete". Esc per annullare.') + '</div>' +
       '<div class="btns">' + [0, 1].map(w => { const av = tp.workersAvail[w] && SEL === t.pid; return '<button class="btn wq' + (SELW === w ? ' on' : '') + '" data-w="' + w + '"' + (av ? '' : ' disabled') + '>' + meeple(tp.color, 20) + ' Lavoratore ' + (w + 1) + '</button>'; }).join('') + '<button class="btn" data-hobbybtn="1"' + (turnOpt(v => v.t === 'hobby' && true) && !turnOpt(v => v.t === 'hobby').disabled ? '' : ' disabled') + '>' + ic('hobby') + ' Avanza Hobby (' + hobbyPrice(tp) + ')</button><button class="btn" data-pass="1">Passa</button></div>';
+  } else if (PENDING && PENDING.prompt.endTurn) {
+    const can = canUndoTurn(PENDING.pid);
+    h += '<div class="tt">' + dot(PENDING.pid, 14) + esc(P(PENDING.pid).name) + ', azione completata</div><div class="tx">Controlla il risultato: il turno passa al prossimo giocatore solo quando premi Fine turno.' +
+      (can ? '' : ' <b>Hai visto carte o esiti nascosti: questo turno non si può più annullare.</b>') + '</div>' +
+      '<div class="btns"><button class="go" data-endturn="1">Fine turno</button><button class="btn" data-undoturn="1"' + (can ? '' : ' disabled') + '>↶ Annulla turno</button></div>';
   } else if (PENDING && PENDING.prompt.context === 'milestone') h += '<div class="tt">' + dot(PENDING.pid, 14) + esc(P(PENDING.pid).name) + ': ' + esc(PENDING.prompt.title) + '</div><div class="tx">Clicca sul tabellone, nell\'area Milestone, lo spazio evidenziato della riga che vuoi. <button class="btn" id="bMsGo">Vai alle milestone</button></div>';
   else if (PENDING) h += '<div class="tt">' + dot(PENDING.pid, 14) + esc(P(PENDING.pid).name) + ' sta decidendo</div><div class="tx">Rispondi nel riquadro in alto.' + (promptMin ? ' <button class="btn" id="bShowPrompt">Mostra la richiesta</button>' : '') + '</div>';
-  else if (netWait() && !BOTTHINK) { const nw = netWait(); h += '<div class="tt">' + dot(nw.pid, 14) + esc(P(nw.pid).name) + (nw.bot ? ' (automa)' : '') + ' sta ' + (nw.turn ? 'scegliendo la mossa' : 'decidendo') + '…</div><div class="tx">' + (nw.turn ? '' : esc(nw.title) + '<br>') + (nw.offline ? '<b>Non è collegato: la partita riprende quando rientra nella stanza.</b><br>' : '') + G.log.slice(-3).map(e => esc(e.msg)).join('<br>') + '</div>'; }
+  else if (netWait() && !BOTTHINK) { const nw = netWait(); const who = [nw.pid].concat(nw.others || []);
+    h += '<div class="tt">' + who.map(q => dot(q, 14) + esc(P(q).name)).join(', ') + (nw.bot ? ' (automa)' : '') + (who.length > 1 ? ' stanno scegliendo' : nw.end ? ' sta controllando la fine del turno' : ' sta ' + (nw.turn ? 'scegliendo la mossa' : 'decidendo')) + '…</div><div class="tx">' + (nw.turn || nw.end ? '' : esc(nw.title) + '<br>') + (nw.offline ? '<b>Non è collegato: la partita riprende quando rientra nella stanza.</b><br>' : '') + G.log.slice(-3).map(e => esc(e.msg)).join('<br>') + '</div>'; }
   else if (BOTTHINK) h += '<div class="tt">' + dot(BOTTHINK.pid, 14) + esc(P(BOTTHINK.pid).name) + ' (automa) ' + esc(BOTTHINK.title) + '…</div><div class="tx">' + G.log.slice(-3).map(e => esc(e.msg)).join('<br>') + '</div>';
   else h += '<div class="tt">…</div>';
   h += '</div>';
@@ -377,10 +389,10 @@ function renderDock() {
 // ---------- richieste contestuali ----------
 function renderPrompt() {
   const el = $('#prompt');
-  if (!PENDING || PENDING.prompt.turnMenu || promptMin) { el.hidden = true; return; }
+  if (!PENDING || PENDING.prompt.turnMenu || PENDING.prompt.endTurn || promptMin) { el.hidden = true; return; }
   el.hidden = false;
   const { pid, prompt } = PENDING; const p = P(pid);
-  let h = '<button class="btn min" id="bMin" title="Riduci per guardare il tavolo">Guarda il tavolo</button><div class="who" style="border-color:' + p.color + '">' + dot(pid, 14) + '<span>Scelta di <b>' + esc(p.name) + '</b></span>' + (G.players.some(q => q.ai) ? '<span class="small">' + G.players.filter(q => q.ai).map(q => esc(q.name)).join(', ') + ' (automa) sceglie da solo</span>' : '') + '</div><h3>' + esc(prompt.title) + '</h3>';
+  let h = (undoTurnAvail() ? '<button class="btn min" data-undoturn="1" style="right:150px" title="Torna all\'inizio del tuo turno">↶ Annulla turno</button>' : '') + '<button class="btn min" id="bMin" title="Riduci per guardare il tavolo">Guarda il tavolo</button><div class="who" style="border-color:' + p.color + '">' + dot(pid, 14) + '<span>Scelta di <b>' + esc(p.name) + '</b></span>' + (G.players.some(q => q.ai) ? '<span class="small">' + G.players.filter(q => q.ai).map(q => esc(q.name)).join(', ') + ' (automa) sceglie da solo</span>' : '') + '</div><h3>' + esc(prompt.title) + '</h3>';
   if (prompt.type === 'choose' && prompt.context === 'dream') h += dreamPicker(p, prompt);
   else if (prompt.type === 'choose') {
     const withCard = prompt.options.filter(o => o.card || o.kids || o.family);
@@ -450,9 +462,17 @@ function render() {
   const sb = $('#bSpeed'); if (sb) sb.textContent = 'Velocità automi: ' + BOT_SPEEDS[botSpeed][0];
   document.body.classList.toggle('noworker', SELW == null);
   const on = netOn(), guest = on && NET.role === 'guest';
-  for (const [id, show] of [['#bUndo', !on], ['#bFix', !on], ['#bSpeed', !guest], ['#bSave', !guest]]) { const b = $(id); if (b) b.hidden = !show; }
+  for (const [id, show] of [['#bUndo', !on || undoTurnAvail()], ['#bFix', !on], ['#bSpeed', !guest], ['#bSave', !guest]]) { const b = $(id); if (b) b.hidden = !show; }
+  const ub = $('#bUndo'); if (ub) { ub.textContent = on ? '↶ Annulla turno' : '↶ Annulla'; ub.title = on ? 'Torna all\'inizio del tuo turno' : 'Annulla l\'ultimo passo'; }
   renderHeader(); renderBoard(); renderPlayer(); renderDock(); renderPrompt(); renderLog();
   if (on) NET.afterRender();
+}
+// online: il proprio turno si può annullare finché non si preme Fine turno e non si è visto nulla di nascosto
+function undoTurnAvail() { return !!(PENDING && (!netOn() || PENDING.pid === NET.mySeat) && !PENDING.prompt.turnMenu && canUndoTurn(PENDING.pid)); }
+function undoTurn() {
+  if (!undoTurnAvail()) return;
+  if (netOn() && NET.role === 'guest') { NET.requestUndo(); return; }
+  const pd = PENDING; PENDING = null; houseState = null; SELW = null; JOLLY = 0; promptMin = false; pd.reject({ undoTurn: true, pid: pd.pid });
 }
 function netOn() { return typeof NET !== 'undefined' && NET.active(); }
 function netWait() { return netOn() ? NET.waitInfo() : null; }
@@ -469,7 +489,7 @@ function answer(v) {
 }
 document.addEventListener('click', e => {
   if (!G) return;
-  const tg = e.target.closest('[data-p],[data-w],[data-j],[data-w-cancel],.act,[data-coins],[data-hobby],[data-hobbybtn],[data-pass],[data-park],[data-msrow],.prompt [data-i],.prompt [data-m],.prompt [data-sf],.prompt [data-sk],#sOk,#mOk,#hOk,#hPrev,#hNext,#bMin,#bShowPrompt,#bMsGo,#bScores,.house .hc.clk');
+  const tg = e.target.closest('[data-p],[data-w],[data-j],[data-w-cancel],.act,[data-coins],[data-hobby],[data-hobbybtn],[data-pass],[data-park],[data-msrow],.prompt [data-i],.prompt [data-m],.prompt [data-sf],.prompt [data-sk],#sOk,#mOk,#hOk,#hPrev,#hNext,#bMin,#bShowPrompt,#bMsGo,#bScores,.house .hc.clk,[data-endturn],[data-undoturn]');
   if (!tg) { if (PIN && !e.target.closest('.levels')) { PIN = null; render(); } return; }
   const t = turnPrompt();
   if (tg.dataset.p != null && !tg.closest('.prompt')) { SEL = +tg.dataset.p; SELW = null; JOLLY = 0; render(); return; }
@@ -494,6 +514,8 @@ document.addEventListener('click', e => {
   if (tg.dataset.park != null) { answer(+tg.dataset.park); return; }
   if (tg.dataset.msrow != null) { if (PENDING && PENDING.prompt.context === 'milestone') answer(tg.dataset.msrow); return; }
   if (tg.id === 'bScores') { showScores(); return; }
+  if (tg.dataset.undoturn != null) { undoTurn(); return; }
+  if (tg.dataset.endturn != null) { if (PENDING && PENDING.prompt.endTurn) answer(1); return; }
   if (tg.id === 'bMin') { promptMin = true; render(); return; }
   if (tg.id === 'bShowPrompt') { promptMin = false; render(); return; }
   if (tg.id === 'bMsGo') { const mp = $('#msPanel'); if (mp) mp.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -667,7 +689,8 @@ function newGameDialog() {
   const n = +$('#nP').value; let h = '';
   for (let i = 0; i < n; i++) {
     const pv = prev[i] || {}; const t = pv.t || (i > 0 ? 'a' : 'h'); const bd = pv.b || 'ABCD'[i];
-    const nm = pv.n || (i > 0 ? 'Automa ' + i : 'Giocatore 1');
+    const L = typeof I18N !== 'undefined' ? I18N.tr : (x => x);
+    const nm = pv.n || (i > 0 ? L('Automa ' + i) : L('Giocatore 1'));
     h += '<div class="seat" data-i="' + i + '"><span class="seat-n" style="--pc:' + ((typeof PLAYER_COLORS !== 'undefined' && PLAYER_COLORS[i]) || '#888') + '">' + (i + 1) + '</span>' +
       '<input class="pn" value="' + esc(nm) + '" aria-label="Nome giocatore ' + (i + 1) + '">' +
       '<div class="seg2" data-f="pt">' + [['h', 'Umano'], ['a', 'Automa']].map(o => '<button type="button" data-v="' + o[0] + '"' + (o[0] === t ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>' +
@@ -680,11 +703,16 @@ function newGameDialog() {
     const seg = btn.parentElement, row = seg.closest('.seat');
     seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
     row.querySelector('select.' + seg.dataset.f).value = btn.dataset.v;
-    if (seg.dataset.f === 'pt') { const inp = row.querySelector('input.pn'); if (/^(Automa \d+|Giocatore \d+)$/.test(inp.value)) inp.value = btn.dataset.v === 'a' ? 'Automa ' + row.dataset.i : 'Giocatore ' + (+row.dataset.i + 1); }
+    if (seg.dataset.f === 'pt') { const inp = row.querySelector('input.pn'); if (/^(Automa \d+|Giocatore \d+|Bot \d+|Player \d+)$/.test(inp.value)) { const L = typeof I18N !== 'undefined' ? I18N.tr : (x => x); inp.value = btn.dataset.v === 'a' ? L('Automa ' + row.dataset.i) : L('Giocatore ' + (+row.dataset.i + 1)); } }
   });
   $('#nPills').innerHTML = [2, 3, 4].map(k => '<button type="button" role="radio" aria-checked="' + (k === n) + '"' + (k === n ? ' class="on"' : '') + ' data-v="' + k + '">' + k + '</button>').join('');
   $('#nPills').querySelectorAll('button').forEach(btn => btn.onclick = () => { $('#nP').value = btn.dataset.v; newGameDialog(); });
 }
+window.addEventListener('langchange', () => {
+  const L = I18N.tr;
+  document.querySelectorAll('#pNames input.pn').forEach((inp, i) => { if (/^(Automa \d+|Giocatore \d+|Bot \d+|Player \d+)$/.test(inp.value)) { const ai = /^(Automa|Bot) /.test(inp.value); const n = inp.value.replace(/\D+/g, ''); inp.value = ai ? (I18N.lang === 'en' ? 'Bot ' : 'Automa ') + n : (I18N.lang === 'en' ? 'Player ' : 'Giocatore ') + n; } });
+  if (G && !$('#home').hidden) showHome(); else if (G) render();
+});
 function homeDeck() {
   if (typeof HF_DATA === 'undefined') return;
   const D = HF_DATA, kids = (D.figliFinePartita || []).length + (D.figliIstantanei || []).length;
@@ -704,7 +732,7 @@ $('#bStart').onclick = () => {
 };
 $('#bCancelNew').onclick = () => $('#mNew').classList.remove('on');
 $('#bMenu').onclick = showHome;
-$('#bUndo').onclick = () => { if (PENDING) { const pd = PENDING; PENDING = null; houseState = null; SELW = null; JOLLY = 0; pd.reject(UNDO); } };
+$('#bUndo').onclick = () => { if (netOn()) { undoTurn(); return; } if (PENDING) { const pd = PENDING; PENDING = null; houseState = null; SELW = null; JOLLY = 0; pd.reject(UNDO); } };
 $('#bFix').onclick = openFix;
 $('#bSpeed').onclick = () => { botSpeed = (botSpeed + 1) % BOT_SPEEDS.length; try { localStorage.setItem('happyfamily.botspeed', botSpeed); } catch (e) { } render(); };
 $('#bLog').onclick = () => { $('#logPanel').hidden = !$('#logPanel').hidden; renderLog(); };

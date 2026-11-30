@@ -1,9 +1,13 @@
 THE 2 OF US (ex Happy Family) – WEBAPP PLAYTEST v0.3 (2-4 giocatori, umani e automi)
 
 Apri index.html con il browser (doppio clic). Tieni insieme nella stessa cartella:
-index.html, simulatore.html, verifica.html, logic-describe.js, style.css, net.js, net.css, peerjs.min.js, ui.js, engine.js, bot.js, bot-weights.js, sim-core.js,
+index.html, simulatore.html, verifica.html, logic-describe.js, style.css, theme.css, net.js, net.css, peerjs.min.js, i18n.js, i18n-en.js, ui.js, engine.js, bot.js, bot-weights.js, sim-core.js,
 card-logic.js, board-data.js, effects-data.js, card-images.js
-e le cartelle icons/ e cards/.
+e le cartelle icons/, cards/ e fonts/.
+
+LINGUA
+- Nel menu iniziale (e in alto nelle pagine Carte e Simulatore) scegli IT o EN. La scelta resta salvata nel browser.
+- In una partita online ognuno vede il gioco nella propria lingua. Istruzioni in inglese: README_EN.txt
 
 SCHERMATA INIZIALE
 - All'apertura compare il menu: Continua partita (se ce n'è una salvata), Nuova partita, Importa partita,
@@ -14,6 +18,8 @@ SCHERMATA INIZIALE
 
 NUOVA PARTITA
 - Per ogni posto scegli Umano o Automa. Gli umani giocano a turno sullo stesso schermo.
+- Dopo la tua azione il turno non passa da solo: "Fine turno" conferma, "Annulla turno" ti riporta all'inizio del turno
+  (anche contro l'automa, che aspetta la tua conferma). "Annulla" in alto torna indietro di un passo alla volta.
 - Il pulsante "Automi: ..." in alto cambia la velocità delle mosse degli automi (Lenta, Normale, Veloce, Istantanea).
 - Durante il tuo turno il riquadro in basso mostra le ultime mosse degli altri; lo storico completo è nel Diario.
 
@@ -24,7 +30,11 @@ PARTITA ONLINE (giocatori a distanza)
   poi "Apri la stanza" e manda agli altri il codice di 5 lettere. Quando tutti sono collegati: "Inizia la partita".
 - Gli altri: "Entra in una stanza", scrivono il codice e il proprio nome, "Entra".
 - Il gioco gira sul computer di chi ospita (anche gli automi): deve restare aperto per tutta la partita.
-- Ognuno vede solo la propria mano. In online non ci sono Annulla e Correggi.
+- All'inizio Famiglia e 4 carte si scelgono tutti insieme; poi le coppie di figli a turno, poi gli effetti iniziali delle famiglie.
+- Ognuno vede solo la propria mano. In online non c'è Correggi.
+- Dopo la tua azione il turno non passa da solo: premi "Fine turno". Fino ad allora "Annulla turno" ti riporta all'inizio
+  del turno, anche a metà delle scelte. Non si può annullare se nel turno hai visto qualcosa di nascosto
+  (pesca dal mazzo, nuovo parco scoperto, esito casuale). "Passa" chiude subito il round.
 - Se un ospite perde la connessione la partita aspetta: rientra con "Entra in una stanza", stesso codice e stesso nome.
   Se chi ospita chiude o ricarica la pagina: "Riapri la partita online" nella schermata iniziale; gli altri rientrano da soli.
 - La connessione è diretta tra i browser (WebRTC). Il servizio gratuito PeerJS serve solo a far incontrare i browser con il codice.
