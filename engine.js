@@ -278,7 +278,7 @@ async function opPer(p, per, ctx) {
 function canPayCost(p, cost) {
   if (cost.income) return p.income >= cost.income;
   if (cost.coins) return p.coins >= cost.coins;
-  if (cost.jolly) return p.jolly >= cost.jolly;
+  if (cost.jolly) return jollyLeft(p) >= cost.jolly; // anche i jolly pagati come costo contano nel limite per turno
   if (cost.discard === 'any') return p.hand.length >= (cost.count || 1);
   if (cost.discard === 'room') return p.hand.some(c => c.kind === 'room');
   if (cost.treeRemove) return G.parks.visible.some(pk => pk && (pk.trees[p.id] || 0) > 0);
@@ -287,7 +287,7 @@ function canPayCost(p, cost) {
 async function payCost(p, cost) {
   if (cost.income) p.income = Math.max(0, p.income - cost.income);
   if (cost.coins) p.coins -= cost.coins;
-  if (cost.jolly) p.jolly -= cost.jolly;
+  if (cost.jolly) { p.jolly -= cost.jolly; p.jollyUsedTurn += cost.jolly; }
   if (cost.stress) await moveStress(p, cost.stress);
   if (cost.discard === 'any') await discardCards(p, cost.count || 1, 'Scarta ' + (cost.count || 1) + ' carta/e');
   if (cost.discard === 'room') await discardCards(p, 1, 'Scarta 1 Stanza', c => c.kind === 'room');
@@ -668,6 +668,14 @@ function dreamLevelOk(p, name, lv, jollyOk) {
   if (q.max) return q.vals[0] <= +th;
   return q.vals[0] >= +th;
 }
+// jolly necessari per un livello di Sogno (solo con Upgrade Jolly al livello 3): 0 se il requisito è già soddisfatto senza jolly
+function dreamJollyNeed(p, name, lv) {
+  if (dreamLevelOk(p, name, lv, false)) return 0;
+  const th = DREAM[name].soglie[lv]; const q = dreamReq(p, name, false);
+  if (q.pairs) { const [a, b] = th.split('+').map(Number); return Math.min(...q.vals.map(([x, y]) => Math.max(0, a - x) + Math.max(0, b - y))); }
+  if (q.max) return 99;
+  return Math.max(0, +th - q.vals[0]);
+}
 function bestDreamLevel(p, name) { for (let i = 0; i < 3; i++) if (dreamLevelOk(p, name, MEDAL_LEVELS[i], true)) return i; return -1; }
 function anyDreamPossible(p) {
   const names = G.dreams.filter(d => !Object.values(d.spots).includes(p.id)).map(d => d.card.name).concat(p.hand.filter(c => c.kind === 'dream').map(c => c.name));
@@ -698,6 +706,10 @@ async function placeMedalOnDream(p, plus) {
   if (c.occupied) { p.kidCharges--; log('usa ' + p.kids.inst, p.id); }
   else if (visionary && MEDAL_LEVELS.indexOf(lv) > 0) await useKid(p, 'medalUp', 'Usa ' + p.kids.inst + ' per salire di una riga?', async () => { lv = MEDAL_LEVELS[MEDAL_LEVELS.indexOf(lv) - 1]; });
   if (c.s.hand) { const i = p.hand.indexOf(c.s.d.card); p.hand.splice(i, 1); G.dreams.push(c.s.d); log('mette in gioco il Sogno ' + c.s.d.card.name, p.id); }
+  // i jolly usati per il requisito si spendono e contano nel limite di jolly per turno
+  { const li = MEDAL_LEVELS.indexOf(c.lv); const reqLv = plus ? MEDAL_LEVELS[Math.min(2, li + 1)] : c.lv;
+    const need = dreamLevelOk(p, c.dream, reqLv, false) ? 0 : dreamJollyNeed(p, c.dream, reqLv);
+    if (need > 0 && need < 99) { p.jolly -= need; p.jollyUsedTurn += need; log('usa ' + need + ' jolly per il requisito del Sogno', p.id); } }
   const disc = await chooseDisc(p, lv);
   c.s.d.spots[lv] = p.id;
   p.medalsPlaced.push({ dream: c.s.d.card.name, level: lv, disc });
@@ -896,6 +908,7 @@ async function incomePhase() {
   log('— Round ' + G.round + ': fase di rendita —');
   for (const pid of G.turnOrder) {
     const p = P(pid);
+    p.jollyUsedTurn = 0; // la rendita di ogni giocatore conta come un turno per il limite dei jolly
     const s = await incomeSteps(p);
     if (s) await discardCards(p, Math.min(s, p.hand.length), 'Rendita carte: scarta ' + s + ' carte');
     const lim = handLimit(p);
