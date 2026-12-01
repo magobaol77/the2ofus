@@ -668,6 +668,14 @@ function dreamLevelOk(p, name, lv, jollyOk) {
   if (q.max) return q.vals[0] <= +th;
   return q.vals[0] >= +th;
 }
+// jolly necessari per un livello di Sogno (solo con Upgrade Jolly al livello 3): 0 se il requisito è già soddisfatto senza jolly
+function dreamJollyNeed(p, name, lv) {
+  if (dreamLevelOk(p, name, lv, false)) return 0;
+  const th = DREAM[name].soglie[lv]; const q = dreamReq(p, name, false);
+  if (q.pairs) { const [a, b] = th.split('+').map(Number); return Math.min(...q.vals.map(([x, y]) => Math.max(0, a - x) + Math.max(0, b - y))); }
+  if (q.max) return 99;
+  return Math.max(0, +th - q.vals[0]);
+}
 function bestDreamLevel(p, name) { for (let i = 0; i < 3; i++) if (dreamLevelOk(p, name, MEDAL_LEVELS[i], true)) return i; return -1; }
 function anyDreamPossible(p) {
   const names = G.dreams.filter(d => !Object.values(d.spots).includes(p.id)).map(d => d.card.name).concat(p.hand.filter(c => c.kind === 'dream').map(c => c.name));
@@ -698,6 +706,10 @@ async function placeMedalOnDream(p, plus) {
   if (c.occupied) { p.kidCharges--; log('usa ' + p.kids.inst, p.id); }
   else if (visionary && MEDAL_LEVELS.indexOf(lv) > 0) await useKid(p, 'medalUp', 'Usa ' + p.kids.inst + ' per salire di una riga?', async () => { lv = MEDAL_LEVELS[MEDAL_LEVELS.indexOf(lv) - 1]; });
   if (c.s.hand) { const i = p.hand.indexOf(c.s.d.card); p.hand.splice(i, 1); G.dreams.push(c.s.d); log('mette in gioco il Sogno ' + c.s.d.card.name, p.id); }
+  // i jolly usati per il requisito si spendono e contano nel limite di jolly per turno
+  { const li = MEDAL_LEVELS.indexOf(c.lv); const reqLv = plus ? MEDAL_LEVELS[Math.min(2, li + 1)] : c.lv;
+    const need = dreamLevelOk(p, c.dream, reqLv, false) ? 0 : dreamJollyNeed(p, c.dream, reqLv);
+    if (need > 0 && need < 99) { p.jolly -= need; p.jollyUsedTurn += need; log('usa ' + need + ' jolly per il requisito del Sogno', p.id); } }
   const disc = await chooseDisc(p, lv);
   c.s.d.spots[lv] = p.id;
   p.medalsPlaced.push({ dream: c.s.d.card.name, level: lv, disc });
