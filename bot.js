@@ -3,15 +3,16 @@
 // fino alla fine del round (avversari giocati con la politica rapida), poi valuta lo stato con una funzione a pesi.
 // Le carte future vengono rimescolate nella simulazione: il bot non "vede" il mazzo.
 // v2 (01/12): punta alle milestone. v3 (01/12): parchi (chiudere/rubare), scelte di dettaglio, orizzonte fino a fine round,
-// affinità con la famiglia, più simulazioni per mossa. Misurato (2 giocatori): v2 batte v1 77%, v3 batte v2 65%.
+// affinità con la famiglia, più simulazioni per mossa. v4 (01/12): il denaro non satura più a 40 monete (rendita), equilibrio tra i due lavoratori.
+// Misurato (2 giocatori): v2 batte v1 77%, v3 batte v2 65%, correzione denaro +8,5 PV sulla v3.
 'use strict';
 const BOT_DEFAULT_WEIGHTS = {
-  coin: 0.35, coinK: 40, income: 0.8, cardInc: 0.35, hand: 1.0, jolly: 0.7, icon: 0.22, distinct: 0.1,
+  coin: 0.35, coinK: 150, income: 0.8, cardInc: 0.35, hand: 1.0, jolly: 0.7, icon: 0.22, distinct: 0.1,
   tree: 0, parkLead: 0, benefit: 1.8, culture: 0.45, stressHigh: 0.4,
   upJolly: 2, upPesca: 2, upMano: 1, kidCharge: 1, opp: 1, rPerMs: 2, noise: 0.05,
   roomCell: 1.0, houseProg: 0, chainTurns: 2, targetRounds: 7, earlyIncome: 0, roomInc: 0.45, dreamReady: 1.4,
   msProg: 0, msEarly: 0, parkDanger: 0.5, iconConc: 0.12, blockRisk: 0.5,
-  // v2/v3: per tornare alla v1 metti a 0 rMode, msVal, msNext, houseV2, treeV2, polV2, famW, horizon; sampleMul 1; houseProg 4, targetRounds 0, tree 0.8, parkLead 1
+  // v2/v3: per tornare alla v1 metti a 0 rMode, msVal, msNext, houseV2, treeV2, polV2, famW, horizon; sampleMul 1, wPow 0, coinK 40; houseProg 4, targetRounds 0, tree 0.8, parkLead 1
   rMode: 1,        // 1 = durata stimata dalla durata attesa e dal leader in milestone, non dal ritmo lento osservato
   msVal: 7,        // valore di ogni milestone collocata (oltre ai PV della riga): tempo, corsa alla fine partita
   msNext: 5.5,       // avanzamento verso la prossima milestone di ogni fonte (parchi, casa, Sogni, Cultura 13, Stress 1)
@@ -21,6 +22,7 @@ const BOT_DEFAULT_WEIGHTS = {
   msFirst: 0,      // v3: bonus per la prima milestone di ogni linea (parchi, casa, Sogni): giocare in orizzontale
   polV2: 1,        // v3: scelte di dettaglio (Hobby, parco, Upgrade) consapevoli di milestone e parchi
   famW: 1.5,
+  wPow: 1,         // v4: forza dell'azione migliore di OGNI lavoratore: due lavoratori utili, non uno solo
   horizon: 1,      // v3: simula fino a fine round (1) o solo fino a fine turno (0)
   sampleMul: 2,    // v3: moltiplicatore delle simulazioni per opzione (più alto = più forte e più lento)         // v3: affinità con il potere della propria famiglia (carte e tableau che lo attivano)
   msNextPow: 1.5,    // curvatura: >1 premia di più quando si è vicini alla soglia
@@ -107,6 +109,11 @@ function botEvalPlayer(p, R, w) {
   if (w.msEarly) v += p.milestonesPlaced * w.msEarly * Math.min(1, R / 4);
   if (w.msVal) v += p.milestonesPlaced * w.msVal;
   if (w.famW) v += botFamTableau(p) * w.famW;
+  if (w.wPow) for (let k = 0; k < 2; k++) {
+    const iw = iconsW(p, k); let s = Math.floor(distinctW(p, k) / 2);
+    for (const a of ICONS) s = Math.max(s, Math.min(5, iw[a]));
+    v += Math.sqrt(s) * w.wPow * Math.min(R, 6);
+  }
   if (w.msNext) v += botMsNext(p, w) * w.msNext * Math.max(0.3, f);
   if (w.msFirst) { const firsts = (p.msGot.parks > 0) + (p.msGot.house > 0) + (p.msGot.dreams > 0); v += firsts * w.msFirst; }
   if (w.houseProg && p.msGot.house < 3) {
