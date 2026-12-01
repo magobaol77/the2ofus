@@ -278,7 +278,7 @@ async function opPer(p, per, ctx) {
 function canPayCost(p, cost) {
   if (cost.income) return p.income >= cost.income;
   if (cost.coins) return p.coins >= cost.coins;
-  if (cost.jolly) return p.jolly >= cost.jolly;
+  if (cost.jolly) return jollyLeft(p) >= cost.jolly; // anche i jolly pagati come costo contano nel limite per turno
   if (cost.discard === 'any') return p.hand.length >= (cost.count || 1);
   if (cost.discard === 'room') return p.hand.some(c => c.kind === 'room');
   if (cost.treeRemove) return G.parks.visible.some(pk => pk && (pk.trees[p.id] || 0) > 0);
@@ -287,7 +287,7 @@ function canPayCost(p, cost) {
 async function payCost(p, cost) {
   if (cost.income) p.income = Math.max(0, p.income - cost.income);
   if (cost.coins) p.coins -= cost.coins;
-  if (cost.jolly) p.jolly -= cost.jolly;
+  if (cost.jolly) { p.jolly -= cost.jolly; p.jollyUsedTurn += cost.jolly; }
   if (cost.stress) await moveStress(p, cost.stress);
   if (cost.discard === 'any') await discardCards(p, cost.count || 1, 'Scarta ' + (cost.count || 1) + ' carta/e');
   if (cost.discard === 'room') await discardCards(p, 1, 'Scarta 1 Stanza', c => c.kind === 'room');
@@ -908,6 +908,7 @@ async function incomePhase() {
   log('— Round ' + G.round + ': fase di rendita —');
   for (const pid of G.turnOrder) {
     const p = P(pid);
+    p.jollyUsedTurn = 0; // la rendita di ogni giocatore conta come un turno per il limite dei jolly
     const s = await incomeSteps(p);
     if (s) await discardCards(p, Math.min(s, p.hand.length), 'Rendita carte: scarta ' + s + ' carte');
     const lim = handLimit(p);
