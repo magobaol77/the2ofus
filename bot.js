@@ -22,6 +22,7 @@ const BOT_DEFAULT_WEIGHTS = {
   msFirst: 0,      // v3: bonus per la prima milestone di ogni linea (parchi, casa, Sogni): giocare in orizzontale
   polV2: 1,        // v3: scelte di dettaglio (Hobby, parco, Upgrade) consapevoli di milestone e parchi
   famW: 1.5,
+  msMoney: 1,      // v4: la milestone della rendita a 30 conta nell'avanzamento (peso relativo alle altre fonti)
   wPow: 1,         // v4: forza dell'azione migliore di OGNI lavoratore: due lavoratori utili, non uno solo
   horizon: 1,      // v3: simula fino a fine round (1) o solo fino a fine turno (0)
   sampleMul: 2,    // v3: moltiplicatore delle simulazioni per opzione (più alto = più forte e più lento)         // v3: affinità con il potere della propria famiglia (carte e tableau che lo attivano)
@@ -169,6 +170,8 @@ function botMsNext(p, w) {
   }
   if (!p.msGot.culture && p.culture >= 7) tot += Math.pow((p.culture - 7) / 6, pw);
   if (!p.msGot.stress && p.stress <= 8) tot += Math.pow((9 - p.stress) / 8, pw);
+  // rendita denaro a 30: milestone anche a metà/fine partita
+  if (w.msMoney && !p.msGot.money && p.income >= 12) tot += w.msMoney * Math.pow((p.income - 12) / (MONEY_MILESTONE - 12), pw);
   return tot;
 }
 function botRisks(p, R, w) {
