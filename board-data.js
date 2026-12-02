@@ -62,7 +62,7 @@ const MILESTONE_ROWS = {
        leisure:{name:'Leisure',mult:[1,1,1,2,2,3,4,5],fourOnly:[2],bonus:[{stress:-2},{stress:-1,jolly:1},{stress:-1,coins:1},{stress:-2},{jolly:1},{coins:1},{},{}]} },
 };
 const MILESTONE_INF_VP = 3;
-const MILESTONE_SOURCES = {parks:[2,5,9], house:[1,2,3], dreams:[1,3,5]};
+const MILESTONE_SOURCES = {parks:[2,5,8], house:[1,2,3], dreams:[1,3,5]};
 const MONEY_MILESTONE = 30; // il cubo delle decine raggiunge la casella +40 (rendita letta 30)
 
 // Display: 7 slot, costo e livello Cultura minimo
