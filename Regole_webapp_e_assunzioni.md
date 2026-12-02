@@ -61,7 +61,8 @@ Questo documento raccoglie le regole implementate nella webapp, incluse le rispo
   - Sogni: 1, 3 e 5 Sogni realizzati;
   - più Cultura 13, Stress 1 e rendita +40.
   
-  Ogni disco di una riga vale il moltiplicatore più a destra occupato; una riga piena vale 5 a disco. Lo spazio ∞ vale 3 PV. Una milestone in ognuna delle tre righe dà un Allargamento della famiglia.
+  Ogni disco di una riga vale il moltiplicatore più a destra occupato; una riga piena vale 5 a disco. Lo spazio ∞ vale 2 PV. Una milestone in ognuna delle tre righe dà un Allargamento della famiglia.
+- Stanze più piccole: quando devi piazzare una Stanza (carta o tessera stanza) di dimensione X, puoi piazzare al suo posto una forma standard più piccola (1 casella, 2 in fila, 3 a L, 4 a T).
 - 🟡 **Bonus delle righe milestone**: trascritti dai tabelloni. In 3 giocatori la casella "solo 4 giocatori" è bloccata.
 - **Parchi per le milestone**: contano solo le carte Parco ottenute. Partecipare a un'inaugurazione senza vincerla dà solo il bonus personale (se hai raggiunto la soglia), non conta per la milestone.
 
