@@ -428,7 +428,7 @@ function renderPrompt() {
   } else if (prompt.type === 'house') {
     const cand = houseState.placements[houseState.cur];
     const cover = cand.map(([y, x]) => HOUSE_BONUS[p.board][y + ',' + x]).filter(Boolean);
-    h += '<div class="housewrap">' + houseHTML(p, 52, cand) + '<div class="side" style="font-size:13px"><span>Clicca una casella per spostare la tessera lì; clicca di nuovo la stessa casella per provare le altre rotazioni. Tasti ← → per scorrere.</span><span><b>Posizione ' + (houseState.cur + 1) + ' di ' + houseState.placements.length + '</b></span><span>Bonus coperti: ' + (cover.length ? cover.map(b => b.family ? 'Allargamento famiglia' : b.upgrade ? 'Upgrade' : describeOps(b)).join(' · ') : 'nessuno') + '</span><div class="btns"><button class="btn" id="hPrev">◀</button><button class="btn" id="hNext">▶</button><button class="go" id="hOk">Conferma posizione</button></div></div></div>';
+    h += '<div class="housewrap">' + houseHTML(p, 52, cand) + '<div class="side" style="font-size:13px"><span>Clicca una casella per spostare la tessera lì; clicca di nuovo la stessa casella per provare le altre rotazioni. Tasti ← → per scorrere.</span><span><b>Posizione ' + (houseIdx().indexOf(houseState.cur) + 1) + ' di ' + houseIdx().length + '</b></span>' + ([...new Set(houseState.sizes)].length > 1 ? '<span>Dimensione: ' + [...new Set(houseState.sizes)].sort((a, b) => b - a).map(s => '<button class="btn' + (s === houseState.size ? ' go' : '') + '" data-hsize="' + s + '">' + s + '</button>').join(' ') + '</span><span class="small">Puoi piazzare anche una forma più piccola.</span>' : '') + '<span>Bonus coperti: ' + (cover.length ? cover.map(b => b.family ? 'Allargamento famiglia' : b.upgrade ? 'Upgrade' : describeOps(b)).join(' · ') : 'nessuno') + '</span><div class="btns"><button class="btn" id="hPrev">◀</button><button class="btn" id="hNext">▶</button><button class="go" id="hOk">Conferma posizione</button></div></div></div>';
   }
   el.innerHTML = h;
 }
@@ -489,7 +489,7 @@ function answer(v) {
 }
 document.addEventListener('click', e => {
   if (!G) return;
-  const tg = e.target.closest('[data-p],[data-w],[data-j],[data-w-cancel],.act,[data-coins],[data-hobby],[data-hobbybtn],[data-pass],[data-park],[data-msrow],.prompt [data-i],.prompt [data-m],.prompt [data-sf],.prompt [data-sk],#sOk,#mOk,#hOk,#hPrev,#hNext,#bMin,#bShowPrompt,#bMsGo,#bScores,.house .hc.clk,[data-endturn],[data-undoturn]');
+  const tg = e.target.closest('[data-p],[data-w],[data-j],[data-w-cancel],.act,[data-coins],[data-hobby],[data-hobbybtn],[data-pass],[data-park],[data-msrow],.prompt [data-i],.prompt [data-m],.prompt [data-sf],.prompt [data-sk],#sOk,#mOk,#hOk,#hPrev,#hNext,[data-hsize],#bMin,#bShowPrompt,#bMsGo,#bScores,.house .hc.clk,[data-endturn],[data-undoturn]');
   if (!tg) { if (PIN && !e.target.closest('.levels')) { PIN = null; render(); } return; }
   const t = turnPrompt();
   if (tg.dataset.p != null && !tg.closest('.prompt')) { SEL = +tg.dataset.p; SELW = null; JOLLY = 0; render(); return; }
@@ -529,17 +529,18 @@ document.addEventListener('click', e => {
   if (tg.id === 'mOk') { answer(multiSel.map(i => pr.options[i].value)); return; }
   if (pr.type === 'house') {
     if (tg.id === 'hOk') { answer(houseState.cur); return; }
-    if (tg.id === 'hPrev' || tg.id === 'hNext') { const n = houseState.placements.length; houseState.cur = (houseState.cur + (tg.id === 'hNext' ? 1 : n - 1)) % n; renderPrompt(); return; }
+    if (tg.id === 'hPrev' || tg.id === 'hNext') { houseStep(tg.id === 'hNext' ? 1 : -1); return; }
+    if (tg.dataset && tg.dataset.hsize) { houseState.size = +tg.dataset.hsize; houseState.cur = houseIdx()[0]; renderPrompt(); return; }
     if (tg.classList.contains('hc')) {
       const y = +tg.dataset.y, x = +tg.dataset.x;
-      const idxs = houseState.placements.map((pl, i) => pl.some(([a, b]) => a === y && b === x) ? i : -1).filter(i => i >= 0);
+      const idxs = houseIdx().filter(i => houseState.placements[i].some(([a, b]) => a === y && b === x));
       if (!idxs.length) return; const pos = idxs.indexOf(houseState.cur); houseState.cur = idxs[(pos + 1) % idxs.length]; renderPrompt();
     }
   }
 });
 document.addEventListener('keydown', e => {
   if (!G || e.target.closest('input,select,textarea')) return;
-  if (PENDING && PENDING.prompt.type === 'house' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const n = houseState.placements.length; houseState.cur = (houseState.cur + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; renderPrompt(); return; }
+  if (PENDING && PENDING.prompt.type === 'house' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { houseStep(e.key === 'ArrowRight' ? 1 : -1); return; }
   if (PENDING && PENDING.prompt.type === 'house' && e.key === 'Enter') { answer(houseState.cur); return; }
   if (!isMyTurnView()) return;
   if (e.key === '1' || e.key === '2') { const w = +e.key - 1; if (P(SEL).workersAvail[w]) { SELW = SELW === w ? null : w; JOLLY = 0; render(); } }
@@ -581,11 +582,14 @@ async function botAsk(pid, prompt) {
   BOTTHINK = null;
   return v;
 }
+// indici delle posizioni della dimensione scelta (Stanze: si può piazzare una forma più piccola)
+function houseIdx() { return houseState.placements.map((_, i) => i).filter(i => houseState.sizes[i] === houseState.size); }
+function houseStep(dir) { const ix = houseIdx(); const pos = ix.indexOf(houseState.cur); houseState.cur = ix[(pos + dir + ix.length) % ix.length]; renderPrompt(); }
 function showLocalPrompt(pid, prompt, resolve, reject) {
   BOTTHINK = null;
   PENDING = { pid, prompt, resolve, reject };
   multiSel = []; promptMin = false; setupSel = { fam: null, keep: [] };
-  houseState = prompt.type === 'house' ? { pid, placements: prompt.placements, cur: 0 } : null;
+  houseState = prompt.type === 'house' ? { pid, placements: prompt.placements, sizes: prompt.sizes || prompt.placements.map(c => c.length), size: Math.max(...(prompt.sizes || prompt.placements.map(c => c.length))), cur: 0 } : null;
   if (!prompt.turnMenu || SEL !== pid) { SEL = pid; }
   if (!prompt.turnMenu) { SELW = null; JOLLY = 0; }
   if (prompt.context === 'milestone') promptMin = true; // si sceglie cliccando sul tabellone

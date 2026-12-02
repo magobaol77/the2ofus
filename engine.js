@@ -481,11 +481,22 @@ function validPlacements(p, shape, noAdj) {
 function houseType(p, r, c) { return (p.board === 'C' ? HOUSE_TYPES_C : HOUSE_TYPES)[r][c]; }
 function areaComplete(p, t) { for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (houseType(p, r, c) === t && !p.house[r][c]) return false; return true; }
 function areasCompleted(p) { return ['B', 'G', 'V'].filter(t => areaComplete(p, t)).length; }
+// Stanze: al posto della forma di dimensione X si può sempre piazzare una forma standard più piccola
+const STD_ROOM_SHAPES = { 1: '1', 2: 'I2', 3: 'L3', 4: 'T4' };
+function roomShapeOptions(shape) {
+  const d = SHAPES[shape].length; const out = [shape];
+  for (let k = d - 1; k >= 1; k--) if (STD_ROOM_SHAPES[k] && STD_ROOM_SHAPES[k] !== shape) out.push(STD_ROOM_SHAPES[k]);
+  return out;
+}
+function roomCanBePlaced(p, shape) { return roomShapeOptions(shape).some(s => validPlacements(p, s).length > 0); }
 async function placeTile(p, tile, opts = {}) {
-  const pl = validPlacements(p, tile.shape, opts.noAdj);
+  const shapes = (tile.kind === 'room' || tile.kind === 'tile') ? roomShapeOptions(tile.shape) : [tile.shape];
+  const pl = [], sizes = [];
+  for (const sh of shapes) for (const cells of validPlacements(p, sh, opts.noAdj)) { pl.push(cells); sizes.push(cells.length); }
   if (!pl.length) { log('non c\'è spazio per piazzare ' + (tile.label || tile.kind), p.id); return null; }
-  const idx = await ask(p.id, { type: 'house', title: 'Piazza ' + (tile.label || ({ garden: 'un Giardino', tile: 'una tessera stanza', dog: 'il Cane', cat: 'il Gatto' }[tile.kind] || tile.kind)), placements: pl });
+  const idx = await ask(p.id, { type: 'house', title: 'Piazza ' + (tile.label || ({ garden: 'un Giardino', tile: 'una tessera stanza', dog: 'il Cane', cat: 'il Gatto' }[tile.kind] || tile.kind)), placements: pl, sizes });
   const cells = pl[idx];
+  if (cells.length < SHAPES[tile.shape].length) log('piazza una forma più piccola (' + cells.length + ' caselle invece di ' + SHAPES[tile.shape].length + ')', p.id);
   for (const [r, c] of cells) p.house[r][c] = { kind: tile.kind, name: tile.label || tile.kind, uid: tile.uid };
   // bonus coperti
   const mult = opts.mult || 1;
@@ -752,7 +763,7 @@ function canPlay(p, c, discount) {
   if (c.kind === 'dream') return false;
   const miss = prereqMissing(p, c); if (miss > jollyLeft(p)) return false;
   const d = cardData(c);
-  if (c.kind === 'room' && d.dim > 0 && !validPlacements(p, d.forma).length) return false;
+  if (c.kind === 'room' && d.dim > 0 && !roomCanBePlaced(p, d.forma)) return false;
   return p.coins >= cardCost(p, c, discount) || (c.kind === 'prof' && kidReady(p, 'profHalf') && p.coins >= cardCost(p, c, discount, true));
 }
 function kidReady(p, trig) { return p.famSlots.child2 && p.kidCharges > 0 && KID_INST_LOGIC[p.kids.inst].trigger === trig; }
