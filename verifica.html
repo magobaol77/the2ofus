@@ -66,14 +66,14 @@
 </div>
 <input type="file" id="fileIn" accept=".json" style="display:none">
 
-<script src="i18n.js?v=20261130a"></script>
-<script src="i18n-en.js?v=20261130a"></script>
-<script src="board-data.js"></script>
-<script src="effects-data.js"></script>
-<script src="card-logic.js"></script>
-<script src="card-images.js"></script>
-<script src="engine.js"></script>
-<script src="logic-describe.js"></script>
+<script src="i18n.js?v=20261203a"></script>
+<script src="i18n-en.js?v=20261203a"></script>
+<script src="board-data.js?v=20261203a"></script>
+<script src="effects-data.js?v=20261203a"></script>
+<script src="card-logic.js?v=20261203a"></script>
+<script src="card-images.js?v=20261203a"></script>
+<script src="engine.js?v=20261203a"></script>
+<script src="logic-describe.js?v=20261203a"></script>
 <script>
 'use strict';
 indexData();
@@ -126,7 +126,7 @@ function shapeSVG(cells) {
 }
 function card(e) {
   const st = V[e.id] || {};
-  const img = CARD_IMG[e.name] ? '<img class="cimg" src="cards/' + CARD_IMG[e.name] + '" alt="' + esc(e.name) + '">' : '<div class="small">immagine non trovata</div>';
+  const img = CARD_IMG[e.name] ? '<img class="cimg" src="cards/' + CARD_IMG[e.name] + '?v=' + CARD_IMG_V + '" alt="' + esc(e.name) + '">' : '<div class="small">immagine non trovata</div>';
   const shape = e.k === 'room' && e.d.forma && SHAPES[e.d.forma] ? shapeSVG(SHAPES[e.d.forma]) : '';
   const eng = describeCardLogic(e.k, e.name).map(l => '<li class="' + (l.tipo === 'attenzione' ? 'warn' : '') + '"><b>' + esc(l.tipo) + ':</b> ' + esc(l.testo) + '</li>').join('');
   return '<div class="vc' + (st.s === 'ok' ? ' ok' : st.s === 'ko' ? ' ko' : '') + '" data-id="' + esc(e.id) + '">' + img + '<div><h3>' + esc(e.name) + (isUnc(e) ? '<span class="unc">interpretazione incerta</span>' : '') + '</h3><div class="meta">' + esc(meta(e)) + '</div>' +

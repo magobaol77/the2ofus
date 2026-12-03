@@ -20,7 +20,7 @@ const ic = (n, cls = 'ic', alt = '') => '<img class="' + cls + '" src="' + I(n) 
 const ACT_ICON = { Intelligenza: 'intelligenza', Manualità: 'manualita', Affari: 'affari', Comunicazione: 'comunicazione', Empatia: 'empatia', Disciplina: 'disciplina', Natura: 'natura', Leadership: 'leadership', Creatività: 'creatività', DayOut: 'hobby' };
 ACT_ICON['Creatività'] = 'creativita';
 const BEN_ICON = { Viaggi: 'viaggi', Serenità: 'serenita', Amici: 'amici' };
-const cimg = name => CARD_IMG[name] ? 'cards/' + CARD_IMG[name] : '';
+const cimg = name => CARD_IMG[name] ? 'cards/' + CARD_IMG[name] + '?v=' + CARD_IMG_V : '';
 function cardImg(name, cls = 'card') { const s = cimg(name); return s ? '<img class="' + cls + '" src="' + s + '" alt="' + esc(name) + '" data-peek="' + esc(name) + '">' : '<div class="small">' + esc(name) + '</div>'; }
 const TREE_SVG = (col, empty) => '<svg class="tree' + (empty ? ' empty' : '') + '" viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0.5 L12.5 8 H9.5 L13 13 H1 L4.5 8 H1.5 Z" fill="' + (empty ? 'none' : col) + '" stroke="' + (empty ? '#9DB98F' : 'rgba(0,0,0,.35)') + '" stroke-width="0.8" stroke-dasharray="' + (empty ? '1.5 1.2' : '0') + '"/><rect x="6" y="13" width="2" height="4.5" rx="0.5" fill="' + (empty ? '#C9D9C0' : '#7A5333') + '"/></svg>';
 function treeRow(pk, need) {
