@@ -294,3 +294,5 @@ const CARD_IMG = {
 "The Singer": "c_the_singer.jpg",
 "The Dancer": "c_the_dancer.jpg"
 };
+// versione delle immagini: cambiarla quando si sostituiscono i file in cards/ (forza il browser a ricaricarle)
+const CARD_IMG_V = '20261203a';
