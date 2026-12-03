@@ -149,7 +149,7 @@ const CARD_LOGIC = {
 'Guest Bedroom':{imm:[{jolly:1}],chain:{Amici:[{jolly:1,coins:3}]}},
 'Listening Lounge':{hooks:{medalPlaced:[{culture:1}]}},
 'Practice Room':{hooks:{iconGain_Creatività:[{pick:1},{coins:2}]},chain:{Amici:[{stress:-1,coins:2}]}},
-'Dance Room':{rendita:[{if:{cond:'iconT:Creatività>=3',do:[{culture:1}]}}],chain:{Amici:[{jolly:1}]}},
+'Dance Room':{rendita:[{if:{cond:'iconT:Creatività>=2',do:[{culture:1}]}}],chain:{Amici:[{jolly:1}]}},
 'Apiary':{hooks:{treesPlanted3:[{jolly:1,coins:1}]}},
 'Mudroom':{imm:[{special:'mudroom'}]},
 'Living Room':{rendita:[{per:{what:'iconT:Empatia',div:2,do:[{jolly:1}]}}]},

@@ -188,7 +188,7 @@ I18N.add({
   'quando giochi una Stanza -> +1 rendita denaro': 'when you play a Room → +1 Money Income', 'quando ottieni una milestone -> -1 stress': 'when you gain a milestone → −1 Stress',
   'quando rimuovi una medaglia dalla tua plancia (piazzandola su un Sogno o con un effetto) -> +1 Cultura': 'when you remove a medal from your board (placing it on a Dream or with an effect) → +1 Culture',
   'per ogni icona Creatività sulle carte che giochi -> prendi 1 carta dal display (o pesca) + 2 monete': 'for each Creativity icon on the cards you play → take 1 card from the display (or draw) + 2 coins',
-  'se hai 3+ icone Creatività -> +1 Cultura': 'if you have 3+ Creativity icons → +1 Culture',
+  'se hai 2+ icone Creatività -> +1 Cultura': 'if you have 2+ Creativity icons → +1 Culture',
   'quando pianti 3 o piu\' alberi in una volta -> 1 jolly + 1 moneta (o "oppure"?)': 'when you plant 3 or more trees at once → 1 joker + 1 coin (or "or"?)',
   'riprendi un tuo lavoratore gia\' piazzato (da qualsiasi casella) e rimettilo sulla tua plancia; lo ripiazzi con un\'azione successiva': 'take back one of your workers already placed (from any space) and put it back on your board; you place it again with a later action',
   '1 jolly ogni 2 icone Empatia': '1 joker every 2 Empathy icons', 'raddoppia i bonus che copri (esclusi Allargamento famiglia e Upgrade)': 'double the bonuses you cover (excluding Family Growth and Development)',
