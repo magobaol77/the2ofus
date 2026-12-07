@@ -12,7 +12,7 @@ Questo documento raccoglie le regole implementate nella webapp, incluse le rispo
   Chi passa ha finito il round. Gli spazi sono esclusivi.
 - **Fine round**: si scartano le 2 carte del display a costo più basso e il display si riempie. Ricalcolo dell'ordine di turno: chi è più avanti sul tracciato Hobby gioca dopo; in caso di parità si inverte l'ordine precedente. Poi tutti i segnalini Hobby tornano sulla casella di partenza e i lavoratori rientrano.
 - **Display**: viene riempito alla fine del turno di ogni giocatore.
-- **Fine partita**: si innesca quando un giocatore colloca la 6ª milestone. Chi la innesca prende 2 PV e non fa altre azioni; ogni altro giocatore svolge una sola azione Hobby. Spareggio: vince chi ha innescato la fine, poi chi ha più milestone.
+- **Fine partita** (regola del 07/12): si innesca quando un giocatore colloca la 6ª milestone. Si finisce il round in corso normalmente (chi ha ancora lavoratori li gioca, compreso chi ha chiuso); poi ogni giocatore, compreso chi ha chiuso, svolge una sola azione Hobby gratuita (non paga e non avanza sul tracciato), a partire da chi segue chi ha chiuso. Chi chiude non prende PV extra. Spareggio: vince chi ha innescato la fine, poi chi ha più milestone.
 
 ## Azioni
 - **Forza dell'azione** = icone di quel tipo sul lavoratore usato + jolly spesi (al massimo 1 per turno, 2 con l'Upgrade Jolly). Le icone delle Stanze non contano.
