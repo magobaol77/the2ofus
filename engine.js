@@ -563,7 +563,7 @@ async function gainMilestone(p, src) {
   else { G.milestones[k][i] = { pid: p.id }; log('milestone (' + src + ') in ' + def[k].name + ' x' + def[k].mult[i], p.id); await applyOps(p, def[k].bonus[i], { src: 'milestone' }); }
   await fireHooks(p, 'milestone');
   if (!p.allRowsDone && ['prosperity', 'knowledge', 'leisure'].every(r => p.msRows[r])) { p.allRowsDone = true; await familyEnlarge(p); }
-  if (p.milestonesPlaced >= 6 && G.endTrigger == null) { G.endTrigger = p.id; log('colloca la sesta milestone: si finisce il giro, poi ognuno fa un\'azione Hobby gratuita', p.id); }
+  if (p.milestonesPlaced >= 6 && G.endTrigger == null) { G.endTrigger = p.id; p.vp += 2; log('colloca la sesta milestone: la partita sta per finire (+2 PV)', p.id); }
 }
 
 // ---------- parchi ----------
@@ -956,18 +956,6 @@ function nextActive() {
 }
 async function actionStep() {
   const nx = nextActive();
-  // fine partita: dopo la sesta milestone si finisce il giro (giocano solo quelli che vengono dopo nell'ordine di turno),
-  // poi ognuno, compreso chi ha chiuso, fa una sola azione Hobby gratuita
-  if (G.endTrigger != null) {
-    if (G.endLastPos == null) G.endLastPos = -1; // chiusura fuori dai turni: si gioca un giro intero
-    if (!nx || nx.pos <= G.endLastPos) {
-      G.phase = 'final';
-      const i = G.turnOrder.indexOf(G.endTrigger);
-      G.finalQueue = G.turnOrder.slice(i + 1).concat(G.turnOrder.slice(0, i + 1));
-      log('— Fine del giro: ultima azione Hobby gratuita per tutti —');
-      return;
-    }
-  }
   if (!nx) { G.phase = 'endRound'; return; }
   G.current = nx.pid;
   await playerTurn(P(nx.pid));
@@ -975,7 +963,11 @@ async function actionStep() {
   await endOfTurnParks(nx.pid);
   refillDisplay();
   G.turnPos = (nx.pos + 1) % G.turnOrder.length;
-  if (G.endTrigger != null) G.endLastPos = nx.pos;
+  if (G.endTrigger != null) {
+    G.phase = 'final';
+    const i = G.turnOrder.indexOf(G.endTrigger);
+    G.finalQueue = G.turnOrder.slice(i + 1).concat(G.turnOrder.slice(0, i));
+  }
 }
 async function endRound() {
   log('— Fine del round ' + G.round + ' —');
@@ -991,7 +983,7 @@ async function endRound() {
 async function finalStep() {
   if (!G.finalQueue.length) { G.phase = 'over'; G.scores = finalScores(); log('— Partita terminata —'); return; }
   const pid = G.finalQueue.shift(); G.current = pid; const p = P(pid); p.jollyUsedTurn = 0; G.revealed = false;
-  log('ultima azione Hobby (gratuita)', pid);
+  log('ultima azione Hobby', pid);
   await hobbyMenu(p);
   await confirmEndTurn(p);
   p.jollyUsedTurn = 0;
