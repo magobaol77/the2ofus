@@ -418,7 +418,7 @@ function renderPrompt() {
       const fd = FAMILY[f] || {};
       return '<button class="famopt' + (setupSel.fam === i ? ' sel' : '') + '" data-sf="' + i + '">' + cardImg(f, '') + '<span><b>' + esc(f) + '</b>' + (fd.monete != null ? '<br>' + oi('moneta', fd.monete, fd.monete + ' monete iniziali') : '') + (fd.continuo ? '<br><span class="small">' + esc(fd.continuo) + '</span>' : '') + '</span></button>';
     }).join('') + '</div>';
-    h += '<div class="sect">2 · Scegli ' + prompt.keepN + ' carte da tenere · selezionate ' + setupSel.keep.length + '</div><div class="cardopts">';
+    h += '<div class="sect">' + (prompt.options.length === prompt.keepN ? '2 · Le tue carte' : '2 · Scegli ' + prompt.keepN + ' carte da tenere · selezionate ' + setupSel.keep.length) + '</div><div class="cardopts">';
     prompt.options.forEach((o, i) => { h += '<button class="cardopt' + (setupSel.keep.includes(i) ? ' sel' : '') + '" data-sk="' + i + '">' + cardImg(o.card.name) + esc(o.label) + '</button>'; });
     h += '</div><div class="btns" style="margin-top:10px"><button class="go" id="sOk"' + (ok ? '' : ' disabled') + '>Conferma famiglia e carte</button></div>';
   } else if (prompt.type === 'multi') {
