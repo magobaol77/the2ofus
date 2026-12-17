@@ -316,6 +316,7 @@ async function botRollout(snap, before, k, cand, pid, title, w) {
 function botCandidates(pid, pr) {
   const p = P(pid);
   if (pr.type === 'setup') { const keep = botBestKeep(p, pr); return pr.families.map((f, i) => ({ keep, family: i })); }
+  if (pr.draft) return [pr.options.map(o => ({ v: botCardValue(p, o.card), id: o.value })).sort((a, b) => b.v - a.v)[0].id];
   if (pr.type === 'house') {
     let idx = pr.placements.map((_, i) => i);
     if (idx.length > 40) {

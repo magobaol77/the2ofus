@@ -53,7 +53,7 @@ function newGame(cfg) {
   indexData();
   const nP = cfg.players.length;
   G = {
-    version: 1, nP, rngState: (cfg.seed != null ? cfg.seed : Math.floor(Math.random() * 1e9)) >>> 0,
+    version: 1, nP, draft: !!cfg.draft, rngState: (cfg.seed != null ? cfg.seed : Math.floor(Math.random() * 1e9)) >>> 0,
     round: 0, phase: 'setup', log: [], uid: 1,
     players: [], deck: [], discard: [], display: new Array(7).fill(null),
     dreams: [], parks: { stack: [], visible: [], unused: [] },
@@ -109,12 +109,37 @@ function newPlayer(id, name, board) {
 }
 function drawPark() { if (G.parks.stack.length) G.revealed = true; return G.parks.stack.length ? { id: G.parks.stack.pop(), trees: {} } : null; }
 
+async function draftCards() {
+  log('Draft delle carte iniziali');
+  const ord = G.turnOrder, n = ord.length, PASSES = 4;
+  const packs = ord.map(() => [drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean)); // indice = posizione nell'ordine di turno
+  const kept = ord.map(() => []);
+  for (let r = 0; r < PASSES; r++) {
+    const packOf = k => packs[((k - r) % n + n) % n]; // il pacchetto passa al giocatore successivo nell'ordine di turno
+    const mk = k => ({ type: 'choose', draft: true, forceAsk: true, options: packOf(k).map(c => ({ label: c.name, value: c.uid, card: c })),
+      title: r < PASSES - 1 ? 'Draft: scegli una carta e passa le altre (scelta ' + (r + 1) + ' di 4)' : 'Draft: tieni una carta, l\'altra si scarta' });
+    let res;
+    if (G.online) {
+      IO.update();
+      res = await Promise.all(ord.map((pid, k) => IO.ask(pid, Object.assign(mk(k), { parallel: true }))));
+      res.forEach(x => { G._decisions = (G._decisions || 0) + 1; (G._answers = G._answers || []).push(x); });
+    } else { res = []; for (let k = 0; k < n; k++) res.push(await ask(ord[k], mk(k))); }
+    res.forEach((uid, k) => { const pk = packOf(k); const j = Math.max(0, pk.findIndex(c => c.uid === uid)); kept[k].push(pk.splice(j, 1)[0]); });
+  }
+  packs.forEach(pk => G.discard.push(...pk));
+  return G.players.map(p => kept[ord.indexOf(p.id)]);
+}
 async function setupStep() {
   const nP = G.nP;
   log('Nuova partita: ' + G.players.map(p => p.name).join(', '));
   const fams = shuffle(HF_DATA.famiglie.map(f => f.nome));
-  const offers = G.players.map(p => ({ p, dealt: [drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean), two: [fams.pop(), fams.pop()] }));
-  const mkPrompt = o => ({ type: 'setup', title: 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) });
+  // carte iniziali: normale = 8 carte, se ne tengono 4; draft = 5 carte a testa, se ne sceglie una e si passano le altre
+  // al giocatore successivo nell'ordine di turno; delle ultime due se ne tiene una e l'altra si scarta (4 carte a testa)
+  const dealt = G.draft ? await draftCards() : G.players.map(() => [drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean));
+  const offers = G.players.map((p, i) => ({ p, dealt: dealt[i], two: [fams.pop(), fams.pop()] }));
+  const mkPrompt = o => G.draft
+    ? { type: 'setup', title: 'Scegli la Famiglia (le carte sono quelle del draft)', keepN: o.dealt.length, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) }
+    : { type: 'setup', title: 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) };
   const apply = (o, r) => { o.dealt.forEach(c => r.keep.includes(c.uid) ? o.p.hand.push(c) : G.discard.push(c)); o.p.family = o.two[r.family]; };
   if (G.online) {
     // online: tutti scelgono insieme; le risposte si registrano nell'ordine dei giocatori (serve agli automi per rigiocare il passo)

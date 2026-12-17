@@ -38,7 +38,7 @@ const CARD_LOGIC = {
 'Educator':{imm:[{doAction:'Empatia'}],chain:{Serenità:[{stress:-1,coins:2}]}},
 'Sales Agent':{imm:[{culture:1}],chain:{Amici:[{culture:1,coins:2}]}},
 'Small business owner':{imm:[{per:{what:'iconT:Disciplina',do:[{income:1}]}}]},
-'Ecologist':{imm:[{per:{what:'parksTrees',do:[{coins:3}]}},{trees:1}]},
+'Ecologist':{imm:[{per:{what:'parksTrees',do:[{coins:3},{trees:1}]}}]},
 'Furniture restorer':{imm:[{per:{what:'rooms',div:2,do:[{stress:-1}]}}]},
 'Beekeper':{imm:[{special:'doubleTrees'}]},
 'Handyman':{imm:[{per:{what:'distinctW',do:[{jolly:1}]}}]},

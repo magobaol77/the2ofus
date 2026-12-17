@@ -203,7 +203,7 @@ const NET = (() => {
   }
   function hostStart() {
     abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
-    newGame({ players: seats.map((s, i) => ({ name: s.name || 'Giocatore ' + (i + 1), board: 'ABCD'[i], ai: s.type === 'ai' })) });
+    newGame({ players: seats.map((s, i) => ({ name: s.name || 'Giocatore ' + (i + 1), board: 'ABCD'[i], ai: s.type === 'ai' })), draft: hostCfg.draft });
     G.online = { code, mySeat: 0, seats: seats.map(s => ({ type: s.type, name: s.name, token: s.token || null })) };
     G.startedAt = Date.now(); started = true;
     closeModal(); hideHome();
@@ -329,7 +329,7 @@ const NET = (() => {
 
   // ---------- finestra stanza ----------
   let mode = null; // 'host' | 'join'
-  let hostCfg = { nP: 2, types: ['host', 'remote', 'remote', 'remote'] };
+  let hostCfg = { nP: 2, types: ['host', 'remote', 'remote', 'remote'], draft: false };
   function ensureModal() {
     let m = document.getElementById('mNet');
     if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'mNet'; m.innerHTML = '<div class="box netbox" id="netBox"></div>'; document.body.appendChild(m); }
@@ -358,6 +358,7 @@ const NET = (() => {
         const nm = store.get('name', '') || '';
         h += '<label>Il tuo nome <input id="nName" maxlength="24" value="' + esc(nm) + '" placeholder="es. Simone"></label>';
         h += '<div class="hp-row"><span class="hp-lab">Giocatori</span><div class="pills">' + [2, 3, 4].map(k => '<button type="button" data-nnp="' + k + '"' + (k === hostCfg.nP ? ' class="on"' : '') + '>' + k + '</button>').join('') + '</div></div>';
+        h += '<div class="hp-row"><span class="hp-lab">Carte iniziali</span><div class="seg2" id="nDraft">' + [[0, 'Normale'], [1, 'Draft']].map(o => '<button type="button" data-v="' + o[0] + '"' + (!!o[0] === !!hostCfg.draft ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div></div>';
         const list = []; for (let i = 0; i < hostCfg.nP; i++) list.push({ type: i ? hostCfg.types[i] : 'host', name: i ? (hostCfg.types[i] === 'ai' ? 'Automa ' + i : 'posto per un amico') : (nm || 'Tu') });
         h += '<div class="nseats">' + seatRowsHTML(list, true) + '</div>';
         h += '<p class="small">Il gioco gira sul tuo computer: tienilo aperto per tutta la partita. Gli automi giocano da te.</p>';
@@ -388,6 +389,7 @@ const NET = (() => {
     const q = s => box.querySelector(s);
     q('#nClose').onclick = closeModal;
     box.querySelectorAll('[data-nnp]').forEach(b => b.onclick = () => { saveName(); hostCfg.nP = +b.dataset.nnp; drawModal(); });
+    box.querySelectorAll('#nDraft button').forEach(b => b.onclick = () => { saveName(); hostCfg.draft = b.dataset.v === '1'; drawModal(); });
     box.querySelectorAll('[data-nseat] button').forEach(b => b.onclick = () => { saveName(); hostCfg.types[+b.parentElement.dataset.nseat] = b.dataset.v; drawModal(); });
     if (q('#nOpen')) q('#nOpen').onclick = () => {
       saveName();
