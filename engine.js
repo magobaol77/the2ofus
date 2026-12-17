@@ -857,6 +857,20 @@ async function useJollyForStrength(p, base) {
   const n = await choose(p.id, 'Vuoi potenziare l\'azione con i jolly?', opts, { forceAsk: true });
   p.jolly -= n; p.jollyUsedTurn += n; return n;
 }
+// si può sempre svolgere un'azione a una forza più bassa di quella del lavoratore
+function actionLevelText(key, l) {
+  const A = ACTIONS[key];
+  if (A.kind === 'play') return A.discount[l] ? 'gioca una carta con sconto ' + A.discount[l] : 'gioca una carta a costo pieno';
+  if (A.kind === 'rows') { const r = A.rows[l]; return r.length === 1 && r[0].choice ? 'a scelta ' + r[0].choice.map(describeOps).join(' oppure ') : describeOps(r); }
+  if (A.kind === 'midnight') { const r = A.rows[l]; return describeOps([{ stress: r.stress }].concat(r.coins ? [{ coins: r.coins }] : [])) + ' + bonus ' + r.tiles.map(t => t === 'gold' ? 'oro' : 'grigio').join(' e '); }
+  return '';
+}
+async function chooseActionLevel(p, key, lv) {
+  const opts = []; for (let l = lv; l >= 0; l--) opts.push({ label: 'Forza ' + l + (l === lv ? ' (piena)' : '') + ': ' + actionLevelText(key, l), value: l });
+  const l = await choose(p.id, ACTIONS[key].name + ': a quale forza svolgi l\'azione?', opts, { forceAsk: true });
+  if (l !== lv) log('svolge ' + ACTIONS[key].name + ' a forza ' + l + ' invece di ' + lv, p.id);
+  return l;
+}
 async function performAction(p, key, worker, strength, virtualJolly = 0) {
   const A = ACTIONS[key];
   if (A.kind === 'dayout') {
@@ -867,7 +881,8 @@ async function performAction(p, key, worker, strength, virtualJolly = 0) {
     await hobbyMenu(p);
     return;
   }
-  const lv = Math.min(5, strength);
+  let lv = Math.min(5, strength);
+  if (lv > 0 && A.kind !== 'play') lv = await chooseActionLevel(p, key, lv); // giocare una carta: uno sconto più basso non serve mai
   if (A.kind === 'play') await playCardFlow(p, A.type, A.discount[lv], { optional: true });
   else if (A.kind === 'rows') await applyOps(p, A.rows[lv]);
   else if (A.kind === 'midnight') {

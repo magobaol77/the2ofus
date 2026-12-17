@@ -12,6 +12,8 @@ Questo documento raccoglie le regole implementate nella webapp, incluse le rispo
   Chi passa ha finito il round. Gli spazi sono esclusivi.
 - **Fine round**: si scartano le 2 carte del display a costo più basso e il display si riempie. Ricalcolo dell'ordine di turno: chi è più avanti sul tracciato Hobby gioca dopo; in caso di parità si inverte l'ordine precedente. Poi tutti i segnalini Hobby tornano sulla casella di partenza e i lavoratori rientrano.
 - **Display**: viene riempito alla fine del turno di ogni giocatore.
+- **Forza più bassa** (17/12): un'azione si può sempre svolgere a una forza più bassa di quella del lavoratore (es. forza 5 → si può scegliere da 4 in giù). L'app lo chiede per le azioni a righe (Smart Investing, Family Time, Neighborhood Catch-up, Park Cleanup, Burning the Midnight Oil); non lo chiede per Deep Study Day e Home Renovation (uno sconto più basso non serve) né per A Day Out.
+- **Carte iniziali** (17/12): a inizio partita si sceglie Normale (8 carte, se ne tengono 4) o Draft (5 carte, se ne sceglie una e si passano le altre al giocatore successivo nell'ordine di turno; delle ultime due se ne tiene una e l'altra si scarta; poi si sceglie la Famiglia).
 - **Fine partita**: si innesca quando un giocatore colloca la 6ª milestone. Chi la innesca prende 2 PV e non fa altre azioni; ogni altro giocatore svolge una sola azione Hobby. Spareggio: vince chi ha innescato la fine, poi chi ha più milestone.
 
 ## Azioni
