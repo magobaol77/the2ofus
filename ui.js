@@ -588,7 +588,7 @@ function houseStep(dir) { const ix = houseIdx(); const pos = ix.indexOf(houseSta
 function showLocalPrompt(pid, prompt, resolve, reject) {
   BOTTHINK = null;
   PENDING = { pid, prompt, resolve, reject };
-  multiSel = []; promptMin = false; setupSel = { fam: null, keep: [] };
+  multiSel = []; promptMin = false; setupSel = { fam: null, keep: prompt.type === 'setup' && prompt.options.length === prompt.keepN ? prompt.options.map((_, i) => i) : [] };
   houseState = prompt.type === 'house' ? { pid, placements: prompt.placements, sizes: prompt.sizes || prompt.placements.map(c => c.length), size: Math.max(...(prompt.sizes || prompt.placements.map(c => c.length))), cur: 0 } : null;
   if (!prompt.turnMenu || SEL !== pid) { SEL = pid; }
   if (!prompt.turnMenu) { SELW = null; JOLLY = 0; }
@@ -723,6 +723,8 @@ function homeDeck() {
   const items = [['carta_prof', 'Professioni', D.professioni.length], ['carta_room', 'Stanze', D.stanze.length], ['sogno', 'Sogni', (D.sogni || []).length], ['parco', 'Parchi', (D.parchi || []).length], ['famiglia', 'Famiglie', (D.famiglie || []).length], ['meeple', 'Figli', kids]];
   $('#hDeck').innerHTML = '<div class="hp-deckt">Le carte</div><div class="hp-chips">' + items.map(x => '<span class="dchip"><img src="icons/' + x[0] + '.png" alt="">' + x[1] + '<b>' + x[2] + '</b></span>').join('') + '</div>';
 }
+document.querySelectorAll('#draftSeg button').forEach(btn => btn.onclick = () => { document.querySelectorAll('#draftSeg button').forEach(x => x.classList.toggle('on', x === btn)); try { localStorage.setItem('hf.draft', btn.dataset.v); } catch (e) { } });
+try { if (localStorage.getItem('hf.draft') === '1') document.querySelectorAll('#draftSeg button').forEach(x => x.classList.toggle('on', x.dataset.v === '1')); } catch (e) { }
 $('#bStart').onclick = () => {
   // le ricerche restano dentro la finestra "Nuova partita": il tavolo usa la classe "pt" anche nei popup dei livelli
   const box = $('#pNames');
@@ -730,7 +732,8 @@ $('#bStart').onclick = () => {
   const seed = $('#seed').value ? +$('#seed').value : undefined;
   if (netOn()) NET.leave();
   abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
-  newGame({ players: names.map((n, i) => ({ name: n, board: boards[i], ai: types[i] === 'a' })), seed });
+  const draft = !!document.querySelector('#draftSeg button.on[data-v="1"]');
+  newGame({ players: names.map((n, i) => ({ name: n, board: boards[i], ai: types[i] === 'a' })), seed, draft });
   G.startedAt = Date.now(); hideHome();
   SEL = 0; SELW = null; JOLLY = 0; running = false; start();
 };
