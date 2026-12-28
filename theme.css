@@ -138,6 +138,8 @@ img.card{border-radius:10px;box-shadow:0 2px 6px #5B3A2233}
 .seg2.sm button{padding:6px 8px;min-width:26px}
 .seg2 button.on{background:#fff;color:var(--wood);box-shadow:0 1px 3px #5B3A2233}
 .seat-note{margin:2px 0 0}
+.seg2[hidden]{display:none}
+.seat-board{font:700 12px var(--font);color:var(--muted);padding:0 8px;white-space:nowrap}
 .hp-adv summary{cursor:pointer;font-weight:700;color:var(--muted);font-size:13px}
 .hp-seed{display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:700;font-size:13px}
 .hp-seed input{border:1px solid #DCC29B;border-radius:10px;padding:6px 8px;background:#fff}

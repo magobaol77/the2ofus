@@ -1,4 +1,4 @@
-// Partite automatiche tra bot (Node.js): node bot-sim.js [partite] [giocatori] [--random=1]
+// Partite automatiche tra bot (Node.js): node bot-sim.js [partite] [giocatori] [--random=1] [--intro=1]
 // Esempio: node bot-sim.js 20 2      -> 20 partite bot contro bot a 2 giocatori, con statistiche
 const fs = require('fs'); const vm = require('vm');
 function load() {
@@ -25,7 +25,7 @@ async function playGame(ctx, seed, weightsBySeat) {
     return ctx.Bot.decide(pid, pr);
   };
   ctx.HISTORY.length = 0;
-  ctx.newGame({ players: Array.from({ length: nP }, (_, i) => ({ name: 'Bot ' + (i + 1), ai: true })), seed });
+  ctx.newGame({ players: Array.from({ length: nP }, (_, i) => ({ name: 'Bot ' + (i + 1), ai: true })), seed, intro: flags.intro === '1' });
   await ctx.runGame(20000);
   return vm.runInContext('G', ctx);
 }

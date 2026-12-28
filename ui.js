@@ -414,11 +414,12 @@ function renderPrompt() {
     }
   } else if (prompt.type === 'setup') {
     const ok = setupSel.fam != null && setupSel.keep.length === prompt.keepN;
-    h += '<div class="sect" style="margin-top:0">1 · Scegli la Famiglia</div><div class="famopts">' + prompt.families.map((f, i) => {
+    const oneFam = prompt.families.length === 1; // partita introduttiva: la famiglia è già decisa
+    h += '<div class="sect" style="margin-top:0">' + (oneFam ? 'La tua Famiglia' : '1 · Scegli la Famiglia') + '</div><div class="famopts">' + prompt.families.map((f, i) => {
       const fd = FAMILY[f] || {};
       return '<button class="famopt' + (setupSel.fam === i ? ' sel' : '') + '" data-sf="' + i + '">' + cardImg(f, '') + '<span><b>' + esc(f) + '</b>' + (fd.monete != null ? '<br>' + oi('moneta', fd.monete, fd.monete + ' monete iniziali') : '') + (fd.continuo ? '<br><span class="small">' + esc(fd.continuo) + '</span>' : '') + '</span></button>';
     }).join('') + '</div>';
-    h += '<div class="sect">' + (prompt.options.length === prompt.keepN ? '2 · Le tue carte' : '2 · Scegli ' + prompt.keepN + ' carte da tenere · selezionate ' + setupSel.keep.length) + '</div><div class="cardopts">';
+    h += '<div class="sect">' + (prompt.options.length === prompt.keepN ? '2 · Le tue carte' : (oneFam ? '' : '2 · ') + 'Scegli ' + prompt.keepN + ' carte da tenere · selezionate ' + setupSel.keep.length) + '</div><div class="cardopts">';
     prompt.options.forEach((o, i) => { h += '<button class="cardopt' + (setupSel.keep.includes(i) ? ' sel' : '') + '" data-sk="' + i + '">' + cardImg(o.card.name) + esc(o.label) + '</button>'; });
     h += '</div><div class="btns" style="margin-top:10px"><button class="go" id="sOk"' + (ok ? '' : ' disabled') + '>Conferma famiglia e carte</button></div>';
   } else if (prompt.type === 'multi') {
@@ -588,7 +589,7 @@ function houseStep(dir) { const ix = houseIdx(); const pos = ix.indexOf(houseSta
 function showLocalPrompt(pid, prompt, resolve, reject) {
   BOTTHINK = null;
   PENDING = { pid, prompt, resolve, reject };
-  multiSel = []; promptMin = false; setupSel = { fam: null, keep: prompt.type === 'setup' && prompt.options.length === prompt.keepN ? prompt.options.map((_, i) => i) : [] };
+  multiSel = []; promptMin = false; setupSel = { fam: prompt.type === 'setup' && prompt.families.length === 1 ? 0 : null, keep: prompt.type === 'setup' && prompt.options.length === prompt.keepN ? prompt.options.map((_, i) => i) : [] };
   houseState = prompt.type === 'house' ? { pid, placements: prompt.placements, sizes: prompt.sizes || prompt.placements.map(c => c.length), size: Math.max(...(prompt.sizes || prompt.placements.map(c => c.length))), cur: 0 } : null;
   if (!prompt.turnMenu || SEL !== pid) { SEL = pid; }
   if (!prompt.turnMenu) { SELW = null; JOLLY = 0; }
@@ -688,9 +689,10 @@ async function start() {
   if (G.phase === 'over') { recordHighscore(); showScores(); }
 }
 function abortPending() { if (PENDING) { const pd = PENDING; PENDING = null; pd.reject({ abort: true }); } }
+function introOn() { return !!document.querySelector('#introSeg button.on[data-v="1"]'); }
 function newGameDialog() {
   const prev = [...document.querySelectorAll('#pNames .seat')].map(r => ({ n: r.querySelector('input.pn').value, t: r.querySelector('select.pt').value, b: r.querySelector('select.pb').value }));
-  const n = +$('#nP').value; let h = '';
+  const n = +$('#nP').value; let h = ''; const intro = introOn();
   for (let i = 0; i < n; i++) {
     const pv = prev[i] || {}; const t = pv.t || (i > 0 ? 'a' : 'h'); const bd = pv.b || 'ABCD'[i];
     const L = typeof I18N !== 'undefined' ? I18N.tr : (x => x);
@@ -698,11 +700,11 @@ function newGameDialog() {
     h += '<div class="seat" data-i="' + i + '"><span class="seat-n" style="--pc:' + ((typeof PLAYER_COLORS !== 'undefined' && PLAYER_COLORS[i]) || '#888') + '">' + (i + 1) + '</span>' +
       '<input class="pn" value="' + esc(nm) + '" aria-label="Nome giocatore ' + (i + 1) + '">' +
       '<div class="seg2" data-f="pt">' + [['h', 'Umano'], ['a', 'Automa']].map(o => '<button type="button" data-v="' + o[0] + '"' + (o[0] === t ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>' +
-      '<div class="seg2 sm" data-f="pb" title="Plancia personale">' + 'ABCD'.split('').map(o => '<button type="button" data-v="' + o + '"' + (o === bd ? ' class="on"' : '') + '>' + o + '</button>').join('') + '</div>' +
+      (intro ? '<span class="seat-board">Plancia S</span>' : '') + '<div class="seg2 sm" data-f="pb" title="Plancia personale (S = lato simmetrico)"' + (intro ? ' hidden' : '') + '>' + 'ABCDS'.split('').map(o => '<button type="button" data-v="' + o + '"' + (o === bd ? ' class="on"' : '') + '>' + o + '</button>').join('') + '</div>' +
       '<select class="pt" hidden><option value="h"' + (t === 'h' ? ' selected' : '') + '>Umano</option><option value="a"' + (t === 'a' ? ' selected' : '') + '>Automa</option></select>' +
-      '<select class="pb" hidden>' + 'ABCD'.split('').map(o => '<option' + (o === bd ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></div>';
+      '<select class="pb" hidden>' + 'ABCDS'.split('').map(o => '<option' + (o === bd ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></div>';
   }
-  $('#pNames').innerHTML = h + '<p class="small seat-note">L\'ordine delle righe è il giro del tavolo. Plancia: A, B, C, D.</p>';
+  $('#pNames').innerHTML = h + '<p class="small seat-note">L\'ordine delle righe è il giro del tavolo. ' + (intro ? 'Tutti giocano con la plancia S e la famiglia The Heirs.' : 'Plancia: A, B, C, D o S (lato simmetrico).') + '</p>';
   $('#pNames').querySelectorAll('.seg2 button').forEach(btn => btn.onclick = () => {
     const seg = btn.parentElement, row = seg.closest('.seat');
     seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
@@ -725,6 +727,8 @@ function homeDeck() {
 }
 document.querySelectorAll('#draftSeg button').forEach(btn => btn.onclick = () => { document.querySelectorAll('#draftSeg button').forEach(x => x.classList.toggle('on', x === btn)); try { localStorage.setItem('hf.draft', btn.dataset.v); } catch (e) { } });
 try { if (localStorage.getItem('hf.draft') === '1') document.querySelectorAll('#draftSeg button').forEach(x => x.classList.toggle('on', x.dataset.v === '1')); } catch (e) { }
+document.querySelectorAll('#introSeg button').forEach(btn => btn.onclick = () => { document.querySelectorAll('#introSeg button').forEach(x => x.classList.toggle('on', x === btn)); try { localStorage.setItem('hf.intro', btn.dataset.v); } catch (e) { } newGameDialog(); });
+try { if (localStorage.getItem('hf.intro') === '1') document.querySelectorAll('#introSeg button').forEach(x => x.classList.toggle('on', x.dataset.v === '1')); } catch (e) { }
 $('#bStart').onclick = () => {
   // le ricerche restano dentro la finestra "Nuova partita": il tavolo usa la classe "pt" anche nei popup dei livelli
   const box = $('#pNames');
@@ -733,7 +737,7 @@ $('#bStart').onclick = () => {
   if (netOn()) NET.leave();
   abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
   const draft = !!document.querySelector('#draftSeg button.on[data-v="1"]');
-  newGame({ players: names.map((n, i) => ({ name: n, board: boards[i], ai: types[i] === 'a' })), seed, draft });
+  newGame({ players: names.map((n, i) => ({ name: n, board: boards[i], ai: types[i] === 'a' })), seed, draft, intro: introOn() });
   G.startedAt = Date.now(); hideHome();
   SEL = 0; SELW = null; JOLLY = 0; running = false; start();
 };

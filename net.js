@@ -8,7 +8,7 @@ const NET = (() => {
   const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const CHUNK = 48000;          // caratteri per messaggio (il canale dati regge circa 256 KB per messaggio)
   const PING_MS = 5000, DEAD_MS = 17000;
-  const PROTO = 1;
+  const PROTO = 2;             // 2 = plancia S e partita introduttiva
   // Ponte (TURN) facoltativo e più affidabile: incolla qui l'indirizzo delle credenziali Metered/Open Relay
   // (es. 'https://NOMEAPP.metered.live/api/v1/turn/credentials?apiKey=CHIAVE'). Vuoto = solo i server gratuiti di PeerJS.
   const TURN_URL = '';
@@ -42,7 +42,7 @@ const NET = (() => {
   // ---------- utilità ----------
   function fingerprint() {
     // stessi dati delle carte e stesse regole speciali: altrimenti host e ospite vedrebbero cose diverse
-    let s = PROTO + '|' + JSON.stringify(HF_DATA) + '|' + Object.keys(CARD_LOGIC).join(',') + '|' + JSON.stringify(SPACES);
+    let s = PROTO + '|' + JSON.stringify(HF_DATA) + '|' + Object.keys(CARD_LOGIC).join(',') + '|' + JSON.stringify(SPACES) + '|' + JSON.stringify([HOUSE_BONUS, MEDAL_ROWS, MILESTONE_SOURCES]);
     try { s += Object.values(SPECIALS).map(f => f.toString()).join(''); } catch (e) { }
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
     return h.toString(16);
@@ -168,7 +168,7 @@ const NET = (() => {
     if (!started) { s.token = null; s.name = ''; broadcastLobby(); drawModal(); }
     else render();
   }
-  function lobbyPublic() { return { t: 'lobby', seats: seats.map(s => ({ type: s.type, name: s.name, on: s.type !== 'remote' || isOpen(s.conn) })) }; }
+  function lobbyPublic() { return { t: 'lobby', intro: !!hostCfg.intro, seats: seats.map(s => ({ type: s.type, name: s.name, on: s.type !== 'remote' || isOpen(s.conn) })) }; }
   function broadcastLobby() { const m = lobbyPublic(); seats.forEach(s => isOpen(s.conn) && send(s.conn, m)); }
   function redact(seat) {
     const g = Object.assign({}, G);
@@ -203,7 +203,7 @@ const NET = (() => {
   }
   function hostStart() {
     abortPending(); HISTORY.length = 0; GAMEGEN++; BOTTHINK = null;
-    newGame({ players: seats.map((s, i) => ({ name: s.name || 'Giocatore ' + (i + 1), board: 'ABCD'[i], ai: s.type === 'ai' })), draft: hostCfg.draft });
+    newGame({ players: seats.map((s, i) => ({ name: s.name || 'Giocatore ' + (i + 1), board: 'ABCD'[i], ai: s.type === 'ai' })), draft: hostCfg.draft, intro: hostCfg.intro });
     G.online = { code, mySeat: 0, seats: seats.map(s => ({ type: s.type, name: s.name, token: s.token || null })) };
     G.startedAt = Date.now(); started = true;
     closeModal(); hideHome();
@@ -329,7 +329,7 @@ const NET = (() => {
 
   // ---------- finestra stanza ----------
   let mode = null; // 'host' | 'join'
-  let hostCfg = { nP: 2, types: ['host', 'remote', 'remote', 'remote'], draft: false };
+  let hostCfg = { nP: 2, types: ['host', 'remote', 'remote', 'remote'], draft: false, intro: false };
   function ensureModal() {
     let m = document.getElementById('mNet');
     if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'mNet'; m.innerHTML = '<div class="box netbox" id="netBox"></div>'; document.body.appendChild(m); }
@@ -358,6 +358,7 @@ const NET = (() => {
         const nm = store.get('name', '') || '';
         h += '<label>Il tuo nome <input id="nName" maxlength="24" value="' + esc(nm) + '" placeholder="es. Simone"></label>';
         h += '<div class="hp-row"><span class="hp-lab">Giocatori</span><div class="pills">' + [2, 3, 4].map(k => '<button type="button" data-nnp="' + k + '"' + (k === hostCfg.nP ? ' class="on"' : '') + '>' + k + '</button>').join('') + '</div></div>';
+        h += '<div class="hp-row"><span class="hp-lab">Tipo di partita</span><div class="seg2" id="nIntro" title="Introduttiva: tutti con la stessa plancia (S) e la stessa famiglia (The Heirs).">' + [[0, 'Normale'], [1, 'Introduttiva']].map(o => '<button type="button" data-v="' + o[0] + '"' + (!!o[0] === !!hostCfg.intro ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div></div>';
         h += '<div class="hp-row"><span class="hp-lab">Carte iniziali</span><div class="seg2" id="nDraft">' + [[0, 'Normale'], [1, 'Draft']].map(o => '<button type="button" data-v="' + o[0] + '"' + (!!o[0] === !!hostCfg.draft ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div></div>';
         const list = []; for (let i = 0; i < hostCfg.nP; i++) list.push({ type: i ? hostCfg.types[i] : 'host', name: i ? (hostCfg.types[i] === 'ai' ? 'Automa ' + i : 'posto per un amico') : (nm || 'Tu') });
         h += '<div class="nseats">' + seatRowsHTML(list, true) + '</div>';
@@ -367,6 +368,7 @@ const NET = (() => {
         const ready = seats.every(s => s.type !== 'remote' || isOpen(s.conn));
         h += '<div class="ncode"><span class="small">Codice della stanza</span><b id="nCode">' + esc(code || '…') + '</b><button class="btn" id="nCopy">Copia</button></div>';
         h += '<p class="small">Manda il codice agli altri: aprono il gioco, scelgono <b>Entra in una stanza</b> e lo scrivono. Devono avere la stessa versione della cartella del gioco.</p>';
+        if (hostCfg.intro) h += '<p class="small">Partita introduttiva: tutti con la plancia S e la famiglia The Heirs.</p>';
         h += '<div class="nseats">' + seatRowsHTML(lobbyPublic().seats, false) + '</div>';
         h += '<div class="btns"><button class="go" id="nStart"' + (ready && peer && peer.open ? '' : ' disabled') + '>' + (ready ? 'Inizia la partita' : 'Aspetto i giocatori…') + '</button><button class="btn" id="nLeave">Chiudi la stanza</button></div>';
       }
@@ -380,7 +382,7 @@ const NET = (() => {
         h += '<div class="btns"><button class="go" id="nJoin">Entra</button></div>';
       } else {
         h += '<div class="ncode"><span class="small">Codice</span><b>' + esc(code) + '</b></div>';
-        if (lobbyInfo) h += '<div class="nseats">' + seatRowsHTML(lobbyInfo.seats, false) + '</div><p class="small">Aspetta che chi ospita inizi la partita.</p>';
+        if (lobbyInfo) h += (lobbyInfo.intro ? '<p class="small">Partita introduttiva: tutti con la plancia S e la famiglia The Heirs.</p>' : '') + '<div class="nseats">' + seatRowsHTML(lobbyInfo.seats, false) + '</div><p class="small">Aspetta che chi ospita inizi la partita.</p>';
         h += '<div class="btns"><button class="btn" id="nLeave">Esci dalla stanza</button></div>';
       }
     }
@@ -389,6 +391,7 @@ const NET = (() => {
     const q = s => box.querySelector(s);
     q('#nClose').onclick = closeModal;
     box.querySelectorAll('[data-nnp]').forEach(b => b.onclick = () => { saveName(); hostCfg.nP = +b.dataset.nnp; drawModal(); });
+    box.querySelectorAll('#nIntro button').forEach(b => b.onclick = () => { saveName(); hostCfg.intro = b.dataset.v === '1'; drawModal(); });
     box.querySelectorAll('#nDraft button').forEach(b => b.onclick = () => { saveName(); hostCfg.draft = b.dataset.v === '1'; drawModal(); });
     box.querySelectorAll('[data-nseat] button').forEach(b => b.onclick = () => { saveName(); hostCfg.types[+b.parentElement.dataset.nseat] = b.dataset.v; drawModal(); });
     if (q('#nOpen')) q('#nOpen').onclick = () => {

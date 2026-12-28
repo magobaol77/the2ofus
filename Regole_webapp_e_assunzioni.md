@@ -58,7 +58,7 @@ Questo documento raccoglie le regole implementate nella webapp, incluse le rispo
   - Premi: casella 1 = milestone, 4 = Allargamento famiglia, 8 = tessera Relax e un Upgrade.
   - 🟡 Le tessere Relax disponibili in 2 giocatori sono quelle da 4 e da 1 PV; quella da 2 PV si aggiunge in 3+ giocatori e quella da 3 PV in 4.
 - **Milestone**:
-  - parchi: alla 2ª, 5ª e 9ª carta Parco ottenuta (vinta all'inaugurazione o presa con un effetto, es. Arborist o The Greenfields);
+  - parchi: alla 2ª, 5ª e 8ª carta Parco ottenuta (vinta all'inaugurazione o presa con un effetto, es. Arborist o The Greenfields);
   - aree della casa: 1, 2 e 3 aree completate;
   - Sogni: 1, 3 e 5 Sogni realizzati;
   - più Cultura 13, Stress 1 e rendita +40.
@@ -147,3 +147,10 @@ Dati e immagini dei Figli e di The Brighton presi dai fogli grafici del 23/11.
 - Famiglie: The Brighton 22 monete.
 - Nuova schermata iniziale (Continua, Nuova partita, Importa, Carte, Simulatore, Highscore) e pulsante Menu in partita. Highscore salvato nel browser (chiave `the2ofus.highscores.v1`), solo giocatori umani.
 - Fase di rendita in ordine libero: monete, carte e ogni Stanza con rendita si risolvono nell'ordine scelto dal giocatore. L'app lo chiede solo se almeno una Stanza ha una rendita in cui l'ordine conta (scambi a pagamento, rendita, Stress, Cultura); altrimenti risolve in automatico. Gli scarti della rendita carte e il limite della mano restano alla fine.
+
+## Aggiornamento 28/12: plancia S e partita introduttiva
+- **Plancia S** (lato simmetrico, uguale per tutti): bonus della Residenza e medaglie presi dalla grafica del 28/12. Si può scegliere anche nella partita normale.
+- **Partita introduttiva** (in locale, online e nel Simulatore, da 2 a 4 giocatori): tutti con la plancia S e la famiglia The Heirs (37 monete, nessun potere). Resta la scelta delle 4 carte, o il draft. Ogni giocatore riceve a caso un Figlio di fine partita e uno istantaneo, senza sceglierli. I figli introduttivi sono ancora da definire: per ora si pescano da tutti.
+- **The Heirs** non esce più nella partita normale: si pesca tra le altre 11 famiglie.
+- 🟡 Bronzo di S: la grafica mostra solo −1 Stress; qui vale −1 Stress e 1 moneta, come lo stesso disco su A e C.
+- 🟡 Argento con 3 alberi: 2 PV su B e su S. La grafica di B mostra ancora 1 PV.
