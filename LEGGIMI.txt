@@ -17,6 +17,8 @@ SCHERMATA INIZIALE
   I dati restano nel browser del computer su cui giochi.
 
 NUOVA PARTITA
+- Tipo di partita: Normale, oppure Introduttiva (tutti con la plancia simmetrica S e la famiglia The Heirs, 2 figli a caso). Vale anche per le
+  stanze online e per il Simulatore. Nella partita normale The Heirs non esce.
 - Per ogni posto scegli Umano o Automa. Gli umani giocano a turno sullo stesso schermo.
 - Dopo la tua azione il turno non passa da solo: "Fine turno" conferma, "Annulla turno" ti riporta all'inizio del turno
   (anche contro l'automa, che aspetta la tua conferma). "Annulla" in alto torna indietro di un passo alla volta.

@@ -101,12 +101,17 @@ const HOUSE_BONUS = {
  B:{'0,1':{upgrade:1},'0,5':{family:1},'1,0':{coins:3},'1,3':{trees:3},'2,1':{garden:1},'2,4':{income:1},'3,0':{coins:2},'4,3':{jolly:1},'4,5':{coins:4},'5,2':{coins:1},'5,4':{jolly:1}},
  C:{'0,1':{upgrade:1},'0,5':{family:1},'1,0':{pick:1},'2,1':{coins:2},'2,4':{culture:1},'3,0':{trees:1},'3,2':{jolly:3},'4,3':{garden:1},'4,5':{stress:-1},'5,1':{coins:1},'5,4':{draw:[3,0]}},
  D:{'0,1':{upgrade:1},'0,5':{family:1},'1,2':{trees:2},'1,4':{coins:4},'2,1':{jolly:1},'3,0':{pick:1},'3,4':{garden:2},'4,3':{coins:2},'5,2':{jolly:1},'5,5':{coins:5}},
+ // S = lato simmetrico (retro di tutte le plance), usato nella partita introduttiva
+ S:{'0,1':{upgrade:1},'0,5':{family:1},'1,0':{stress:-1},'1,3':{trees:2},'2,1':{coins:2},'2,4':{income:1},'3,0':{pick:1},'3,2':{coins:2},'4,3':{jolly:1},'4,5':{culture:1},'5,2':{coins:3}},
 };
+// partita introduttiva: tutti con la stessa plancia e la stessa famiglia; la famiglia è esclusa dalla partita normale
+const INTRO_BOARD = 'S', INTRO_FAMILY = 'The Heirs';
 const MEDAL_ROWS = {
  A:{oro:[{vp:5,b:{income:2}},{vp:4,b:{culture:2}},{vp:7,b:{}}],argento:[{vp:1,b:{upgrade:1}},{vp:1,b:{coins:7}},{vp:2,b:{garden:3}}],bronzo:[{vp:0,b:{stress:-1,coins:1}},{vp:0,b:{jolly:2}},{vp:0,b:{pick:1,coins:2}}]},
- B:{oro:[{vp:5,b:{income:2}},{vp:3,b:{stress:-3}},{vp:7,b:{}}],argento:[{vp:3,b:{income:1}},{vp:2,b:{pick:1,coins:4}},{vp:1,b:{trees:3}}],bronzo:[{vp:0,b:{coins:4}},{vp:0,b:{culture:1}},{vp:0,b:{garden:2}}]},
+ B:{oro:[{vp:5,b:{income:2}},{vp:3,b:{stress:-3}},{vp:7,b:{}}],argento:[{vp:3,b:{income:1}},{vp:2,b:{pick:1,coins:4}},{vp:2,b:{trees:3}}],bronzo:[{vp:0,b:{coins:4}},{vp:0,b:{culture:1}},{vp:0,b:{garden:2}}]},
  C:{oro:[{vp:1,b:{trees:5}},{vp:4,b:{culture:2}},{vp:7,b:{}}],argento:[{vp:2,b:{garden:3}},{vp:1,b:{coins:7}},{vp:1,b:{benefit:'any'}}],bronzo:[{vp:0,b:{stress:-1,coins:1}},{vp:0,b:{income:1,coins:1}},{vp:0,b:{jolly:2}}]},
  D:{oro:[{vp:3,b:{coins:8}},{vp:5,b:{income:2}},{vp:7,b:{}}],argento:[{vp:2,b:{jolly:3}},{vp:3,b:{income:1}},{vp:2,b:{stress:-2}}],bronzo:[{vp:0,b:{pick:1,coins:2}},{vp:0,b:{garden:2}},{vp:0,b:{trees:2}}]},
+ S:{oro:[{vp:4,b:{stress:-2}},{vp:5,b:{income:2}},{vp:7,b:{}}],argento:[{vp:1,b:{upgrade:1}},{vp:1,b:{coins:7}},{vp:2,b:{trees:3}}],bronzo:[{vp:0,b:{stress:-1,coins:1}},{vp:0,b:{garden:2}},{vp:0,b:{jolly:2}}]},
 };
 const MEDAL_LEVELS = ['oro','argento','bronzo'];
 

@@ -3,7 +3,7 @@
 'use strict';
 const SIM = { stop: false };
 
-async function simPlayGame(nP, seed, weightsBySeat) {
+async function simPlayGame(nP, seed, weightsBySeat, opts = {}) {
   Bot.weights = weightsBySeat || {};
   const saved = { ask: IO.ask, update: IO.update, log: IO.log };
   // nel browser: ogni ~40 ms si restituisce il controllo alla pagina, così Firefox/Chrome non la considerano bloccata
@@ -18,7 +18,7 @@ async function simPlayGame(nP, seed, weightsBySeat) {
   IO.update = () => { }; IO.log = () => { };
   HISTORY.length = 0;
   try {
-    newGame({ players: Array.from({ length: nP }, (_, i) => ({ name: 'Automa ' + (i + 1), ai: true, board: 'ABCD'[i] })), seed });
+    newGame({ players: Array.from({ length: nP }, (_, i) => ({ name: 'Automa ' + (i + 1), ai: true, board: 'ABCD'[i] })), seed, intro: !!opts.intro });
     await runGame(20000);
   } finally { IO.ask = saved.ask; IO.update = saved.update; IO.log = saved.log; }
   if (G.phase !== 'over') return null;

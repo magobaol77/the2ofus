@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>the 2 of us – Simulatore automi</title>
 <link rel="stylesheet" href="style.css?v=20261121a">
-<link rel="stylesheet" href="theme.css?v=20261125a">
+<link rel="stylesheet" href="theme.css?v=20261228a">
 <style>
   body{padding-bottom:40px}
   .wrap{max-width:1200px;margin:0 auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
@@ -48,6 +48,7 @@
   <div class="ctrl">
     <label>Partite <input id="nG" type="number" min="1" value="20"></label>
     <label>Giocatori <select id="nPl"><option>2</option><option>3</option><option>4</option></select></label>
+    <label>Tipo di partita <select id="nIntro"><option value="0">Normale</option><option value="1">Introduttiva</option></select></label>
     <button class="go" id="bRun">Avvia</button>
     <button class="btn" id="bStop">Ferma</button>
     <button class="btn" id="bCsv" disabled>Scarica CSV carte</button>
@@ -100,14 +101,14 @@
 </div>
 
 <script src="i18n.js?v=20261203a"></script>
-<script src="i18n-en.js?v=20261217b"></script>
-<script src="board-data.js?v=20261203a"></script>
+<script src="i18n-en.js?v=20261228b"></script>
+<script src="board-data.js?v=20261228a"></script>
 <script src="effects-data.js?v=20261217a"></script>
 <script src="card-logic.js?v=20261217a"></script>
-<script src="engine.js?v=20261217b"></script>
+<script src="engine.js?v=20261228b"></script>
 <script src="bot-weights.js?v=20261203a"></script>
 <script src="bot.js?v=20261217a"></script>
-<script src="sim-core.js?v=20261203a"></script>
+<script src="sim-core.js?v=20261228a"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -119,15 +120,15 @@ let LAST = null, sortKey = 'played', sortDir = -1;
 const CAT_L = { milestone: 'Milestone', carte: 'PV carte', fineCarte: 'Fine partita carte', parchi: 'Parchi', upgrade: 'Upgrade e Relax', medaglie: 'Medaglie', famiglia: 'Famiglia', cultura: 'Cultura', stress: 'Stress', benefici: 'Benefici', altri: 'Altri PV', total: 'Totale' };
 
 $('#bRun').onclick = async () => {
-  const N = Math.max(1, +$('#nG').value), nP = +$('#nPl').value;
+  const N = Math.max(1, +$('#nG').value), nP = +$('#nPl').value, intro = $('#nIntro').value === '1';
   SIM.stop = false; $('#bRun').disabled = true; $('#bTrain').disabled = true;
   const S = simNewStats(); const t0 = Date.now();
   for (let g = 0; g < N && !SIM.stop; g++) {
     $('#st').textContent = 'Partita ' + (g + 1) + ' di ' + N + '…'; await yieldUI();
-    const r = await simPlayGame(nP, Math.floor(Math.random() * 1e9), {});
+    const r = await simPlayGame(nP, Math.floor(Math.random() * 1e9), {}, { intro });
     if (r) simAddGame(S, r);
     $('#pr').style.width = (100 * (g + 1) / N) + '%';
-    if (S.games) { LAST = simSummary(S, nP); showResults(LAST, nP); }
+    if (S.games) { LAST = simSummary(S, nP); showResults(LAST, nP, intro); }
   }
   $('#st').textContent = (SIM.stop ? 'Fermato. ' : 'Fatto. ') + S.games + ' partite in ' + Math.round((Date.now() - t0) / 1000) + ' s.';
   $('#bRun').disabled = false; $('#bTrain').disabled = false; $('#bCsv').disabled = !LAST;
@@ -138,9 +139,9 @@ const ACT_L = k => k === 'coins' ? 'Prendi 2 monete' : k === 'hobby' ? 'Avanza H
 const HOB_L = k => { const h = HOBBY_MENU.find(x => x.id === k); return h ? h.label : k; };
 const f1 = x => x == null ? '—' : x.toFixed(1);
 const sgn = x => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + (x >= 0 ? '+' : '') + x.toFixed(1) + '</span>';
-function showResults(R, nP) {
+function showResults(R, nP, intro) {
   $('#res').hidden = false;
-  $('#resInfo').textContent = R.games + ' partite a ' + nP + ' giocatori';
+  $('#resInfo').textContent = R.games + ' partite a ' + nP + ' giocatori' + (intro ? ' · introduttiva' : '');
   $('#kpis').innerHTML = [['Round medi', f1(R.avgRounds)], ['Punti medi', f1(R.avgScore)], ['Distacco 1°–2°', f1(R.margin)],
     ['Vittorie del primo di turno', R.firstRate == null ? '—' : pct(R.firstRate) + ' (atteso ' + pct(1 / nP) + ')'],
     ['Prima milestone (round)', f1(R.msFirst)], ['Sesta milestone (round)', f1(R.msSixth)]]

@@ -53,7 +53,7 @@ function newGame(cfg) {
   indexData();
   const nP = cfg.players.length;
   G = {
-    version: 1, nP, draft: !!cfg.draft, rngState: (cfg.seed != null ? cfg.seed : Math.floor(Math.random() * 1e9)) >>> 0,
+    version: 1, nP, draft: !!cfg.draft, intro: !!cfg.intro, rngState: (cfg.seed != null ? cfg.seed : Math.floor(Math.random() * 1e9)) >>> 0,
     round: 0, phase: 'setup', log: [], uid: 1,
     players: [], deck: [], discard: [], display: new Array(7).fill(null),
     dreams: [], parks: { stack: [], visible: [], unused: [] },
@@ -91,7 +91,7 @@ function newGame(cfg) {
   for (let i = 0; i < nParks; i++) G.parks.visible.push(drawPark());
   // giocatori
   const boards = ['A', 'B', 'C', 'D'];
-  cfg.players.forEach((pc, i) => { const np = newPlayer(i, pc.name, pc.board || boards[i]); np.ai = !!pc.ai; G.players.push(np); });
+  cfg.players.forEach((pc, i) => { const np = newPlayer(i, pc.name, G.intro ? INTRO_BOARD : pc.board || boards[i]); np.ai = !!pc.ai; G.players.push(np); });
   G.turnOrder = shuffle(G.players.map(p => p.id));
   G.stats.first = G.turnOrder[0];
   refillDisplay();
@@ -132,16 +132,18 @@ async function draftCards() {
 async function setupStep() {
   const nP = G.nP;
   log('Nuova partita: ' + G.players.map(p => p.name).join(', '));
-  const fams = shuffle(HF_DATA.famiglie.map(f => f.nome));
+  if (G.intro) log('Partita introduttiva: tutti con la plancia ' + INTRO_BOARD + ' e la famiglia ' + INTRO_FAMILY);
+  const fams = shuffle(HF_DATA.famiglie.map(f => f.nome).filter(n => n !== INTRO_FAMILY));
   // carte iniziali: normale = 8 carte, se ne tengono 4; draft = 5 carte a testa, se ne sceglie una e si passano le altre
   // al giocatore successivo nell'ordine di turno; delle ultime due se ne tiene una e l'altra si scarta (4 carte a testa)
   const dealt = G.draft ? await draftCards() : G.players.map(() => [drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard(), drawCard()].filter(Boolean));
-  const offers = G.players.map((p, i) => ({ p, dealt: dealt[i], two: [fams.pop(), fams.pop()] }));
+  const offers = G.players.map((p, i) => ({ p, dealt: dealt[i], two: G.intro ? [INTRO_FAMILY] : [fams.pop(), fams.pop()] }));
   const mkPrompt = o => G.draft
     ? { type: 'setup', title: 'Scegli la Famiglia (le carte sono quelle del draft)', keepN: o.dealt.length, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) }
-    : { type: 'setup', title: 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) };
+    : { type: 'setup', title: G.intro ? 'Scegli le 4 carte da tenere' : 'Scegli la Famiglia e le 4 carte da tenere', keepN: 4, families: o.two, options: o.dealt.map(c => ({ label: c.name, value: c.uid, card: c })) };
   const apply = (o, r) => { o.dealt.forEach(c => r.keep.includes(c.uid) ? o.p.hand.push(c) : G.discard.push(c)); o.p.family = o.two[r.family]; };
-  if (G.online) {
+  if (G.intro && G.draft) offers.forEach(o => apply(o, { keep: o.dealt.map(c => c.uid), family: 0 })); // niente da scegliere
+  else if (G.online) {
     // online: tutti scelgono insieme; le risposte si registrano nell'ordine dei giocatori (serve agli automi per rigiocare il passo)
     IO.update();
     const res = await Promise.all(offers.map(o => IO.ask(o.p.id, Object.assign(mkPrompt(o), { parallel: true }))));
@@ -151,7 +153,9 @@ async function setupStep() {
   // coppie figli
   const ke = shuffle(HF_DATA.figliFinePartita.map(k => k.nome)), ki = shuffle(HF_DATA.figliIstantanei.map(k => k.nome));
   const pairs = []; for (let i = 0; i <= nP; i++) pairs.push({ end: ke[i], inst: ki[i] });
-  for (const pid of G.turnOrder.slice().reverse()) {
+  // partita introduttiva: una coppia a caso a testa, nessuna scelta
+  if (G.intro) for (const p of G.players) { p.kids = pairs.pop(); log('riceve a caso i figli ' + p.kids.end + ' e ' + p.kids.inst, p.id); }
+  else for (const pid of G.turnOrder.slice().reverse()) {
     const idx = await choose(pid, 'Scegli una coppia di figli', pairs.map((pr, i) => ({ label: pr.end + ' + ' + pr.inst, value: i, kids: pr })), { forceAsk: true });
     P(pid).kids = pairs.splice(idx, 1)[0];
   }

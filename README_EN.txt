@@ -17,6 +17,8 @@ HOME SCREEN
   The data stays in the browser of the computer you play on.
 
 NEW GAME
+- Game type: Standard, or Introductory (everyone has the symmetric board S and The Heirs family, plus 2 random children). Also available for online games
+  and in the Simulator. The Heirs never appears in a standard game.
 - For each seat choose Human or Bot. Humans take turns on the same screen.
 - After your action the turn does not pass on its own: "End turn" confirms, "Undo turn" takes you back to the start of the turn
   (also against bots, who wait for your confirmation). "Undo" at the top goes back one step at a time.
